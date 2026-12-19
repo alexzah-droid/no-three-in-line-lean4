@@ -62,7 +62,7 @@ def verify_certificate(name, h, d_scale, j_num, j_den, s_num, s_den, target_num,
     rho_max = Fraction(b_max, d_scale)
 
     max_row = max(sum(h[i][j] for j in range(K)) for i in range(K))
-    max_col = max(sum(h[i][j] for j in range(K)) for i in range(K))
+    max_col = max(sum(h[i][j] for i in range(K)) for j in range(K))
     max_d11 = max(
         sum(h[i][i + c] for i in range(K) if 0 <= i + c < K)
         for c in range(-(K - 1), K)

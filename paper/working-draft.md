@@ -18,7 +18,7 @@ The density built from the weight array is piecewise constant on a K×K partitio
 - J ≤ 11269993699287957 / 3435973836800000 < 3.28.
 - Resulting bound: liminf D(n)/n ≥ 1566451108197 / 1024000000000 ≈ 1.529737410 > 1.5297374.
 
-For comparison: 6×6 (Prellberg) gives 1.5050371, our 12×12 gives 1.5263882, a tested 20×20 gives ≈1.5278 (weaker than 16×16). The 16×16 value is about 99% of the ≈1.53002 ceiling for continuous quadratic wavefront densities.
+For comparison: 6×6 (Prellberg) gives 1.5050371 and our 12×12 gives 1.5263882. The 16×16 value captures over 99.04% of the gap between 3/2 and the reported ≈1.53002475 continuous quadratic-wavefront ceiling (Prellberg, arXiv:2612.12629, Section 1).
 
 ## How it is checked
 
@@ -32,5 +32,6 @@ For comparison: 6×6 (Prellberg) gives 1.5050371, our 12×12 gives 1.5263882, a 
 lake build && lake env lean CheckAxioms.lean
 .lake/build/bin/verify-wavefront spotcheck
 python3 search/verify_exact.py
+cd search && cargo run --release -- spotcheck
 cd search && cargo run --release -- verify16
 ```

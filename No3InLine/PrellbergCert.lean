@@ -1,8 +1,11 @@
 /-
   No3InLine/PrellbergCert.lean
   Formal machine-checked certificate for Thomas Prellberg's 6x6 weight array
-  (arXiv:2612.12629, Dec 7, 2026), proving all algebraic, line-mass, and
-  wavefront-scaling hypotheses and the bound liminf D(n)/n >= 1.5050371.
+  (arXiv:2612.12629, Dec 7, 2026). The Lean 4 kernel verifies all matrix,
+  line-mass (h = 1 and h >= 2), and rational wavefront-scaling inequalities
+  conditional on the Rust-certified exact box bound J(p) <= J_* and pi_lo < pi;
+  Theorem 2 of Prellberg (arXiv:2612.12629) is invoked externally to conclude
+  liminf D(n)/n >= 1.5050371.
 -/
 import No3InLine.WavefrontVerifier
 
@@ -37,9 +40,11 @@ theorem prellberg_max_diag11 : maxDiag11Sum 6 prellbergMatrix = 67 := by decide 
 theorem prellberg_max_diag1m1 : maxDiag1m1Sum 6 prellbergMatrix = 87 := by decide +kernel
 theorem prellberg_max_entry : maxEntry prellbergMatrix = 31 := by decide +kernel
 
-/-- Formal kernel-verified proof that Prellberg's 6x6 certificate satisfies every
-    algebraic, line-mass (h = 1 and h >= 2), and wavefront-scaling hypothesis of
-    arXiv:2612.12629 and yields liminf D(n)/n >= 1.5050371. -/
+/-- Formal kernel-verified proof that Prellberg's 6x6 certificate satisfies all
+    matrix, line-mass (h = 1 and h >= 2), and rational wavefront-scaling
+    inequalities of ValidPrellbergCertificate, conditional on the Rust-certified
+    exact box bound J(p) <= J_* and pi_lo < pi (with Theorem 2 of
+    arXiv:2612.12629 invoked externally for liminf D(n)/n >= 1.5050371). -/
 theorem prellberg_6x6_valid : ValidPrellbergCertificate prellbergCert := by decide +kernel
 
 end No3InLine
