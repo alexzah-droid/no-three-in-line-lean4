@@ -50,11 +50,19 @@ RECORD_16x16 = [
     [550, 1077, 2575, 3520, 3060, 2503, 2121, 1802, 1572, 1381, 1223, 1094, 1008, 955, 915, 839],
 ]
 
+def _require(cond, msg):
+    """Runtime check that cannot be disabled by python3 -O / PYTHONOPTIMIZE."""
+    if not cond:
+        raise RuntimeError(f"Verification failed: {msg}")
+
+
 def verify_certificate(name, h, d_scale, j_num, j_den, s_num, s_den, target_num, target_den):
     K = len(h)
-    assert all(len(row) == K for row in h), "Not square"
-    assert all(h[i][j] >= 0 for i in range(K) for j in range(K)), "Negative entry"
-    assert all(h[i][j] == h[j][i] for i in range(K) for j in range(K)), "Not symmetric"
+    _require(K > 0 and d_scale > 0, "K and d_scale must be positive")
+    _require(j_den > 0 and s_num > 0 and s_den > 0 and target_den > 0, "Denominators and s_num must be positive")
+    _require(all(len(row) == K for row in h), "Not square")
+    _require(all(h[i][j] >= 0 for i in range(K) for j in range(K)), "Negative entry")
+    _require(all(h[i][j] == h[j][i] for i in range(K) for j in range(K)), "Not symmetric")
 
     total = sum(h[i][j] for i in range(K) for j in range(K))
     b_max = max(h[i][j] for i in range(K) for j in range(K))
@@ -77,13 +85,13 @@ def verify_certificate(name, h, d_scale, j_num, j_den, s_num, s_den, target_num,
     s = Fraction(s_num, s_den)
     target = Fraction(target_num, target_den)
 
-    assert s * A1 < 2, f"s * A1 = {float(s*A1)} >= 2"
-    assert s * rho_max / 2 < 2, f"s * rho_max / 2 = {float(s*rho_max/2)} >= 2"
-    assert 3 * s * s * J_star < PI_LO * PI_LO, "3*s^2*J* >= pi_lo^2"
-    assert s * S_B > target, f"s * S_B = {float(s*S_B)} <= {float(target)}"
+    _require(s * A1 < 2, f"s * A1 = {float(s*A1)} >= 2")
+    _require(s * rho_max / 2 < 2, f"s * rho_max / 2 = {float(s*rho_max/2)} >= 2")
+    _require(3 * s * s * J_star < PI_LO * PI_LO, "3*s^2*J* >= pi_lo^2")
+    _require(s * S_B > target, f"s * S_B = {float(s*S_B)} <= {float(target)}")
 
     H = int(s * rho_max) + 1
-    assert s * rho_max / (H + 1) < 1
+    _require(s * rho_max / (H + 1) < 1, f"s * rho_max / (H+1) = {float(s*rho_max/(H+1))} >= 1")
 
     print(f"=== {name} ===")
     print(f"  K={K}, D={d_scale}, sum={total}, S(B)={S_B} ({float(S_B):.10f})")

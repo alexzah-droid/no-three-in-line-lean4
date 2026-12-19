@@ -167,46 +167,57 @@ def evalBox (k : Nat) (hArr : Array (Array Int)) (bMax q m : Int)
     return v
 
 /-- Recursive box-subdivision verifier matching Prellberg's Appendix A.
-    Returns (passed, totalBoxes, peak) where J(p) <= peak / (D^2 * M^2). -/
+    Preconditions (enforced at runtime, returning (false, 0, 0) if violated):
+    - k > 0, dScale > 0, q > 0, n0 > 0, threshNum > 0, threshDen > 0
+    - h is a square k x k nonnegative symmetric matrix (symmetry is required
+      because evalBox swaps axes without transposing h)
+    - before every required subdivision, d >= 2 and d % 2 == 0 (otherwise
+      returns failure so no strip of width 1 can ever be dropped).
+    Returns (passed, testedNodes, peak) where J(p) <= peak / (D^2 * M^2). -/
 partial def verifyBoxes (k : Nat) (dScale : Int) (h : List (List Int))
     (q n0 : Int) (maxDepth : Nat) (threshNum threshDen : Int) : Bool × Nat × Int :=
-  let hArr : Array (Array Int) := (h.map List.toArray).toArray
-  let bMax := maxEntry h
-  let m : Int := (k : Int) * q
-  let d2m2 : Int := dScale * dScale * m * m
-  let rec go (x y d : Int) (depth : Nat) (cnt : Nat) (peak : Int) : Bool × Nat × Int :=
-    if x > y then (true, cnt, peak)
-    else
-      let n := n0 * ((2 : Int) ^ depth)
-      let v := evalBox k hArr bMax q m x y d n
-      let cnt := cnt + 1
-      if v * threshDen ≤ threshNum * d2m2 * n then
-        let ceilVN := (v + n - 1) / n
-        (true, cnt, max peak ceilVN)
-      else if depth ≥ maxDepth then
-        (false, cnt, peak)
+  if k == 0 || dScale ≤ 0 || q ≤ 0 || n0 ≤ 0 || threshNum ≤ 0 || threshDen ≤ 0 then
+    (false, 0, 0)
+  else if !isSquare k h || !isNonneg h || !isSymmetric k h then
+    (false, 0, 0)
+  else
+    let hArr : Array (Array Int) := (h.map List.toArray).toArray
+    let bMax := maxEntry h
+    let m : Int := (k : Int) * q
+    let d2m2 : Int := dScale * dScale * m * m
+    let rec go (x y d : Int) (depth : Nat) (cnt : Nat) (peak : Int) : Bool × Nat × Int :=
+      if x > y then (true, cnt, peak)
       else
-        let d2 := d / 2
-        let (ok0, cnt, peak) := go x y d2 (depth + 1) cnt peak
-        if !ok0 then (false, cnt, peak)
+        let n := n0 * ((2 : Int) ^ depth)
+        let v := evalBox k hArr bMax q m x y d n
+        let cnt := cnt + 1
+        if v * threshDen ≤ threshNum * d2m2 * n then
+          let ceilVN := (v + n - 1) / n
+          (true, cnt, max peak ceilVN)
+        else if depth ≥ maxDepth || d < 2 || d % 2 != 0 then
+          (false, cnt, peak)
         else
-          let (ok1, cnt, peak) := go (x + d2) y d2 (depth + 1) cnt peak
-          if !ok1 then (false, cnt, peak)
+          let d2 := d / 2
+          let (ok0, cnt, peak) := go x y d2 (depth + 1) cnt peak
+          if !ok0 then (false, cnt, peak)
           else
-            let (ok2, cnt, peak) := go x (y + d2) d2 (depth + 1) cnt peak
-            if !ok2 then (false, cnt, peak)
-            else go (x + d2) (y + d2) d2 (depth + 1) cnt peak
-  Id.run do
-    let mut ok := true
-    let mut cnt : Nat := 0
-    let mut peak : Int := 0
-    for i in [0 : k] do
-      for j in [i : k] do
-        if ok then
-          let (ok', cnt', peak') := go ((i : Int) * q) ((j : Int) * q) q 0 cnt peak
-          ok := ok'
-          cnt := cnt'
-          peak := peak'
-    return (ok, cnt, peak)
+            let (ok1, cnt, peak) := go (x + d2) y d2 (depth + 1) cnt peak
+            if !ok1 then (false, cnt, peak)
+            else
+              let (ok2, cnt, peak) := go x (y + d2) d2 (depth + 1) cnt peak
+              if !ok2 then (false, cnt, peak)
+              else go (x + d2) (y + d2) d2 (depth + 1) cnt peak
+    Id.run do
+      let mut ok := true
+      let mut cnt : Nat := 0
+      let mut peak : Int := 0
+      for i in [0 : k] do
+        for j in [i : k] do
+          if ok then
+            let (ok', cnt', peak') := go ((i : Int) * q) ((j : Int) * q) q 0 cnt peak
+            ok := ok'
+            cnt := cnt'
+            peak := peak'
+      return (ok, cnt, peak)
 
 end No3InLine
