@@ -69,5 +69,5 @@ def main (args : List String) : IO UInt32 := do
       return 0
     if let some r := casesToRun.find? (fun r => r.mode == mode) then
       return ← runFull r
-  IO.eprintln "Usage: verify-wavefront [export|spotcheck|prellberg|record12|record16]"
+  IO.eprintln "Usage: verify-wavefront [export|spotcheck|selftest|prellberg|record12|record16]"
   return 1
