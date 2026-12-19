@@ -45,7 +45,7 @@ lake env lean CheckAxioms.lean
 ```bash
 .lake/build/bin/verify-wavefront spotcheck
 python3 search/verify_exact.py
-cd search && cargo run --release -- spotcheck
+cargo run --manifest-path search/Cargo.toml --release -- spotcheck
 ```
 
 ### 3. Full exact `i128` box-subdivision certification in Rust

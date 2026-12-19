@@ -32,6 +32,6 @@ For comparison: 6×6 (Prellberg) gives 1.5050371 and our 12×12 gives 1.5263882.
 lake build && lake env lean CheckAxioms.lean
 .lake/build/bin/verify-wavefront spotcheck
 python3 search/verify_exact.py
-cd search && cargo run --release -- spotcheck
-cd search && cargo run --release -- verify16
+cargo run --manifest-path search/Cargo.toml --release -- spotcheck
+cargo run --manifest-path search/Cargo.toml --release -- verify16
 ```

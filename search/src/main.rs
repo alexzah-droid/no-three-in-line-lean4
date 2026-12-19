@@ -233,7 +233,7 @@ fn verify_matrix_parallel(
 }
 
 // ============================================================================
-// FAST CONTINUOUS OPTIMIZER (Convex optimization via smooth Mirror Descent / Adam)
+// FAST CONTINUOUS OPTIMIZER (Convex optimization via diagonal AdaGrad)
 // ============================================================================
 
 /// Compute exact segment lengths in each symmetric variable index (0..num_vars)
