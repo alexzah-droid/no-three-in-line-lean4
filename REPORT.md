@@ -1,8 +1,8 @@
-# Чистый аудит объединённой версии no-three-in-line
+# Чистый аудит no-three-in-line после слияния в main
 
 **GO · 0 CRITICAL / 0 MAJOR / 0 MINOR**
 
-Проверен [коммит 4a59aac077816579aa4ad612992e765d3f4f51de](https://github.com/alexzah-droid/no-three-in-line-lean4/tree/4a59aac077816579aa4ad612992e765d3f4f51de) от 19 декабря 2026 года в ветке `merge/certificate-audit`. Номера строк относятся к этому снимку, если рядом не указан другой коммит. Вердикт распространяется на вычислительное обоснование для указанной матрицы. Все восемь замечаний к [первой версии](https://github.com/alexzah-droid/no-three-in-line-lean4/tree/a85dde2906ac571561b5c0beb8469780523e045d) закрыты.
+Проверен [коммит 8ef8e41754cb57464f7aa07495011b0e94942e43](https://github.com/alexzah-droid/no-three-in-line-lean4/tree/8ef8e41754cb57464f7aa07495011b0e94942e43) из нового клона `main` от 19 декабря 2026 года. Номера строк относятся к этому снимку, если рядом не указан другой коммит. Вердикт распространяется на вычислительное обоснование для указанной матрицы. Все восемь замечаний к [первой версии](https://github.com/alexzah-droid/no-three-in-line-lean4/tree/a85dde2906ac571561b5c0beb8469780523e045d) закрыты.
 
 $$
 \liminf_{n\to\infty}D(n)/n \ge
@@ -10,11 +10,19 @@ $$
 =1.5297374103486328125 > 1.5297374.
 $$
 
+Оба полных запуска Rust для 16 × 16 и отдельный пересчёт на C++ совпали по точному пику и числу узлов и листьев на каждой глубине. Получены 207 236 узлов, 155 338 принятых листьев и 0 незакрытых боксов.
+
 Ядро Lean проверяет конечные утверждения. Для перехода к асимптотике используются исполняемые программы, аналитическое доказательство в черновике и [Теорема 2 Преллберга](https://arxiv.org/pdf/2612.12629v1#page=2). Её вероятностное доказательство здесь заново не верифицировалось. Исправления и аудит выполнил один рецензент. Для независимого вычислительного контроля все три дерева повторно пройдены другим алгоритмом на C++.
 
-## Что объединено
+## Что вошло в main
 
-[Коммит слияния 4744117](https://github.com/alexzah-droid/no-three-in-line-lean4/commit/47441172ba28d8af1aade3494452678e2ca6f579) имеет двух родителей. Это [main на a5c12d1](https://github.com/alexzah-droid/no-three-in-line-lean4/tree/a5c12d19e9a4e6f4310c5466f5f5e8e96d3e55a2) и [fix/certificate-audit на e8eca37](https://github.com/alexzah-droid/no-three-in-line-lean4/tree/e8eca3787fbcf6de8815cb1c6cee659617d42edd). Их общая база — `27c6b7d50936032e0d49e2d9fd545af5a23305a7`. Все семь конфликтов разрешены. Происхождение проверено по истории Git. Маркеров конфликта и незавершённых записей индекса нет. Сравнение с обоими родителями прошло `git diff --check`.
+Ветка `main` продвинута с [a5c12d1](https://github.com/alexzah-droid/no-three-in-line-lean4/commit/a5c12d19e9a4e6f4310c5466f5f5e8e96d3e55a2) до [8ef8e41](https://github.com/alexzah-droid/no-three-in-line-lean4/commit/8ef8e41754cb57464f7aa07495011b0e94942e43) обычным fast-forward. Все шесть новых для main коммитов ветки `merge/certificate-audit` вошли в историю. Предыдущий аудит в отдельной ветке относился к [4a59aac](https://github.com/alexzah-droid/no-three-in-line-lean4/commit/4a59aac077816579aa4ad612992e765d3f4f51de). Между ним и проверенным здесь снимком изменился только прошлый отчёт. Все вычисления ниже повторены из `main`.
+
+Перед сборкой проверены имя ветки, HEAD и отсутствие локальных результатов сборки. `git fsck --full` прошёл. В новом клоне каждый из 22 отслеживаемых файлов, кроме самого `REPORT.md`, побайтно совпал со своим объектом Git. SHA-256 списка их контрольных сумм `TRACKED.sha256` в архиве аудита равен `c6bb6fbfbeed7a53c252fb978f243ab577314515439ca590aa0f1e1a32a9865b`. Повторная сверка по этому списку позволяет отделить изменения кода от обновления отчёта.
+
+### Как разрешены семь конфликтов
+
+[Коммит слияния 4744117](https://github.com/alexzah-droid/no-three-in-line-lean4/commit/47441172ba28d8af1aade3494452678e2ca6f579) имеет двух родителей. Это [исходная main на a5c12d1](https://github.com/alexzah-droid/no-three-in-line-lean4/tree/a5c12d19e9a4e6f4310c5466f5f5e8e96d3e55a2) и [fix/certificate-audit на e8eca37](https://github.com/alexzah-droid/no-three-in-line-lean4/tree/e8eca3787fbcf6de8815cb1c6cee659617d42edd). Их общая база — `27c6b7d50936032e0d49e2d9fd545af5a23305a7`. Все семь конфликтов разрешены. Происхождение проверено по истории Git. Маркеров конфликта и незавершённых записей индекса нет. Сравнение с обоими родителями прошло `git diff --check`.
 
 | Файл и строки объединённого кода | Что сохранено из main | Что сохранено из fix и как проверен результат |
 |---|---|---|
@@ -26,12 +34,12 @@ $$
 | paper/working-draft.md:11–91 | Контекст задачи, объяснение поиска и сравнение трёх конструкций | Массы с делителем n, центры клеток, равномерная оценка пар, доказательство интервальной оценки, рациональный запас и общий ε. |
 | search/six.cpp:1–6 | Конкретизированы изменения пробелов, отступов и переносов | Атрибуция, ссылки на статью и лицензию. Тело программы и её вывод сверены с приложением A. |
 
-### Два существенных различия между родителями
+### Два устранённых риска в исходных версиях
 
-1. В [main, черновик, строки 18–21](https://github.com/alexzah-droid/no-three-in-line-lean4/blob/a5c12d19e9a4e6f4310c5466f5f5e8e96d3e55a2/paper/working-draft.md#L18-L21) в формуле массы отсутствует множитель $1/n$. При положительной плотности получаются массы порядка единицы и суммарная масса порядка $n^2$. Это нарушает гипотезу теоремы. В объединённом тексте на строке 23 стоит $m_p=s\rho(p)/n$. Аргумент для формулы (11) проверен отдельно от численной леммы 5.
-2. В [main, Rust, строки 141–149 и 208](https://github.com/alexzah-droid/no-three-in-line-lean4/blob/a5c12d19e9a4e6f4310c5466f5f5e8e96d3e55a2/search/src/main.rs#L141-L208) сдвиг с проверкой допустимости величины сдвига может потерять старшие биты. Для $2^{62}$ при сдвиге на 2 получено `Some(0)`, при проверяемом умножении на 4 — `None`. Кроме того, прежний путь отказа выделял массивы по отклонённой глубине. В объединённой версии проверка предшествует выделению массивов. Проверены граничные значения вплоть до `usize::MAX`. Штатные параметры от этих дефектов не зависели.
+1. В [a5c12d1, черновик, строки 18–21](https://github.com/alexzah-droid/no-three-in-line-lean4/blob/a5c12d19e9a4e6f4310c5466f5f5e8e96d3e55a2/paper/working-draft.md#L18-L21) в формуле массы отсутствует множитель $1/n$. При положительной плотности получаются массы порядка единицы и суммарная масса порядка $n^2$. Это нарушает гипотезу теоремы. В объединённом тексте на строке 23 стоит $m_p=s\rho(p)/n$. Аргумент для формулы (11) проверен отдельно от численной леммы 5.
+2. В [a5c12d1, Rust, строки 141–149 и 208](https://github.com/alexzah-droid/no-three-in-line-lean4/blob/a5c12d19e9a4e6f4310c5466f5f5e8e96d3e55a2/search/src/main.rs#L141-L208) сдвиг с проверкой допустимости величины сдвига может потерять старшие биты. Для $2^{62}$ при сдвиге на 2 получено `Some(0)`, при проверяемом умножении на 4 — `None`. Кроме того, прежний путь отказа выделял массивы по отклонённой глубине. В объединённой версии проверка предшествует выделению массивов. Проверены граничные значения вплоть до `usize::MAX`. Штатные параметры от этих дефектов не зависели.
 
-В родителе fix уже были строгая проверка входа и отказ при исчерпании глубины. При этом число незавершённых боксов в успешной строке выводилось литералом, и независимая программа не могла по этой строке восстановить структуру дерева. Теперь напечатаны измеренные счётчики. Подмены одного листа, диагонального счётчика, незакрытого бокса и числителя массы обнаружены в отрицательных тестах.
+В ветке `fix/certificate-audit` уже были строгая проверка входа и отказ при исчерпании глубины. При этом число незавершённых боксов в успешной строке выводилось литералом, и независимая программа не могла по этой строке восстановить структуру дерева. Теперь напечатаны измеренные счётчики. Подмены одного листа, диагонального счётчика, незакрытого бокса и числителя массы обнаружены в отрицательных тестах.
 
 ## Проверка восьми исправлений
 
@@ -52,7 +60,7 @@ $$
 
 ### Данные, исполнение и ядро
 
-Клон получен непосредственно с GitHub. Все команды итогового аудита запущены заново, без заимствования журналов предыдущего отчёта. SHA-256 исходного архива arXiv v1 — `fbfa8689891b202bb64e14b3e81c6705c81a6e144e00a98353290abbdbb8c35e`. Проверены SHA и отсутствие каталогов .lake и search/target перед сборкой, а после проверки — чистота рабочего дерева. Процессор Intel Core i5-1038NG7 2,00 ГГц, 8 логических ядер. Архитектура x86_64-apple-darwin, Lean 4.37.1 (6be762c4), Lake 5.0.0-src+6be762c, Python 3.9.6, Rust и Cargo 1.100.1, Apple Clang 21. Использован отдельный Cargo home в автономном режиме. Для исключения сбоя rust-objcopy при удалении символов в этом окружении задано CARGO_PROFILE_RELEASE_STRIP=none. Контроль переполнений в release включён. Для публикационных прогонов Rust использует восемь потоков.
+SHA-256 исходного архива arXiv v1 — `fbfa8689891b202bb64e14b3e81c6705c81a6e144e00a98353290abbdbb8c35e`. После проверки рабочее дерево осталось чистым. Процессор Intel Core i5-1038NG7 2,00 ГГц, 8 логических ядер. Архитектура x86_64-apple-darwin, Lean 4.37.1 (6be762c4), Lake 5.0.0-src+6be762c, Python 3.9.6, Rust и Cargo 1.100.1, Apple Clang 21. Использован отдельный Cargo home в автономном режиме. Для исключения сбоя rust-objcopy при удалении символов в этом окружении задано CARGO_PROFILE_RELEASE_STRIP=none. Контроль переполнений в release включён. Для публикационных прогонов Rust использует восемь потоков.
 
 Проверены 11 запросов в CheckAxioms.lean и отдельно все 24 именованные теоремы. Семь из них обходятся без аксиом. Допустимые зависимости ограничены propext, Classical.choice и Quot.sound. В исходниках Lean нет sorry, admit, native_decide, Lean.ofReduceBool, Lean.trustCompiler или посторонних аксиом. Новое равенство scaled_mass_16x16 не использует аксиом. Теоремы сравнения относятся к двум парам заданных рациональных целей.
 
@@ -137,57 +145,61 @@ $$\pi_{lo}^2-3s^2J_* = \frac{6334418582252709005367081}{343597383680000000000000
 
 ## Как воспроизвести результат
 
-В каталоге нового клона для полной сверки основных сертификатов достаточно следующих команд. В [README](https://github.com/alexzah-droid/no-three-in-line-lean4/blob/4a59aac077816579aa4ad612992e765d3f4f51de/README.md) также приведены регрессионные тесты.
+Для воспроизведения проверки основных сертификатов с GitHub выполните следующие команды. В [README](https://github.com/alexzah-droid/no-three-in-line-lean4/blob/8ef8e41754cb57464f7aa07495011b0e94942e43/README.md) также приведены регрессионные тесты.
 
 ~~~sh
-git checkout --detach 4a59aac077816579aa4ad612992e765d3f4f51de
+git clone --single-branch --branch main https://github.com/alexzah-droid/no-three-in-line-lean4.git audit-main
+cd audit-main
+git checkout --detach 8ef8e41754cb57464f7aa07495011b0e94942e43
 lake build
 lake env lean CheckAxioms.lean
 python3 search/verify_exact.py --audit
 ~~~
 
-Полный протокол включает отдельные прогоны из [черновика](https://github.com/alexzah-droid/no-three-in-line-lean4/blob/4a59aac077816579aa4ad612992e765d3f4f51de/paper/working-draft.md) и дополнительные испытания рецензента. Пути с префиксом `../` в последней таблице ведут к материалам локального архива `audit.zip`. Самостоятельный расчёт на Fraction приведён и в приложении к этому отчёту.
+Полный протокол включает отдельные прогоны из [черновика](https://github.com/alexzah-droid/no-three-in-line-lean4/blob/8ef8e41754cb57464f7aa07495011b0e94942e43/paper/working-draft.md) и дополнительные испытания рецензента. Пути с префиксом `../` в последней таблице ведут к материалам локального архива `audit.zip`. Самостоятельный расчёт на Fraction приведён и в приложении к этому отчёту.
 
 ## Протокол
 
-Время в секундах по монотонным часам включает запуск процесса и сборку при необходимости. Проверки во вспомогательных программах выполнялись параллельно с частью основной серии. Замеры зависят от загрузки машины. Проверочные команды приведены относительно нового клона. Клонирование выполнялось из рабочей директории аудита. Вложенные процессы уже входят во время общей команды --audit. Отдельная серия из черновика повторена после неё.
+Сценарий сверки нашёл в журналах все 25 запусков из блоков shell, включая повторы. Из них 18 приведены в README и 7 в черновике. Все 22 штатных запуска завершились кодом 0. Все три проверки с намеренно недостаточной глубиной завершились кодом 1. Три полных режима Rust из каталога `search` вызваны через Python. Отдельный `verify16` также выполнен из корня репозитория по инструкции черновика.
+
+Время в секундах по монотонным часам включает запуск процесса и сборку при необходимости. Проверки во вспомогательных программах выполнялись параллельно с частью основной серии. Замеры зависят от загрузки машины. Проверочные команды приведены относительно нового клона. Клонирование выполнялось из рабочей директории аудита. Время вложенных процессов уже входит в замер `--audit`. Отдельная серия из черновика повторена после неё.
 
 | Команда | Время, с | Код | Результат |
 |---|---:|---:|---|
-| `git clone --single-branch --branch merge/certificate-audit https://github.com/alexzah-droid/no-three-in-line-lean4.git review-combined/repo` | 2.431 | 0 | из GitHub |
-| `git rev-parse HEAD && git status --porcelain && test ! -e .lake && test ! -e search/target` | 0.201 | 0 | успех |
-| `lake --version && lean --version && python3 --version && rustc --version && cargo --version && c++ --version` | 1.076 | 0 | успех |
-| `lake build` | 51.962 | 0 | успех |
-| `lake env lean CheckAxioms.lean` | 4.357 | 0 | 11 теорем |
-| `lake env lean --run CheckVerifier.lean` | 2.897 | 0 | 13 проверок |
-| `.lake/build/bin/verify-wavefront selftest` | 2.484 | 0 | 13 проверок |
-| `cargo test --manifest-path search/Cargo.toml` | 14.916 | 0 | 4 теста |
-| `python3 -O search/test_verify_exact.py` | 2.852 | 0 | 3 теста с -O |
-| `cargo run --manifest-path search/Cargo.toml --release -- selftest` | 90.637 | 0 | 7 проверок |
-| `.lake/build/bin/verify-wavefront spotcheck` | 0.374 | 0 | 235 боксов |
-| `python3 search/verify_exact.py` | 11.076 | 0 | 235 боксов |
-| `python3 -O search/verify_exact.py` | 12.609 | 0 | с флагом -O |
-| `cargo run --manifest-path search/Cargo.toml --release -- spotcheck` | 2.347 | 0 | 235 боксов |
-| `python3 search/verify_exact.py --audit` | 1219.412 | 0 | 3 дерева и 5 доп. режимов |
-| `lake build && lake env lean CheckAxioms.lean` | 1.909 | 0 | успех |
-| `.lake/build/bin/verify-wavefront selftest` | 0.044 | 0 | успех |
-| `.lake/build/bin/verify-wavefront spotcheck` | 0.165 | 0 | успех |
-| `python3 -O search/verify_exact.py` | 6.456 | 0 | успех |
-| `cargo run --manifest-path search/Cargo.toml --release -- selftest` | 2.248 | 0 | успех |
-| `cargo run --manifest-path search/Cargo.toml --release -- spotcheck` | 1.847 | 0 | успех |
-| `cargo run --manifest-path search/Cargo.toml --release -- verify16` | 612.843 | 0 | повтор 207 236 узлов |
-| `git rev-parse HEAD && git status --porcelain && git diff --exit-code && git diff --cached --exit-code` | 0.306 | 0 | чистый клон |
+| `git clone --single-branch --branch main https://github.com/alexzah-droid/no-three-in-line-lean4.git review-main/repo` | 2.181 | 0 | из GitHub |
+| `git rev-parse HEAD && git status --porcelain && test ! -e .lake && test ! -e search/target` | 0.155 | 0 | успех |
+| `lake --version && lean --version && python3 --version && rustc --version && cargo --version && c++ --version` | 2.528 | 0 | успех |
+| `lake build` | 35.341 | 0 | успех |
+| `lake env lean CheckAxioms.lean` | 1.952 | 0 | 11 теорем |
+| `lake env lean --run CheckVerifier.lean` | 1.714 | 0 | 13 проверок |
+| `.lake/build/bin/verify-wavefront selftest` | 1.758 | 0 | 13 проверок |
+| `cargo test --manifest-path search/Cargo.toml` | 10.745 | 0 | 4 теста |
+| `python3 -O search/test_verify_exact.py` | 1.686 | 0 | 3 теста с -O |
+| `cargo run --manifest-path search/Cargo.toml --release -- selftest` | 53.950 | 0 | 7 проверок |
+| `.lake/build/bin/verify-wavefront spotcheck` | 0.329 | 0 | 235 боксов |
+| `python3 search/verify_exact.py` | 9.369 | 0 | 235 боксов |
+| `python3 -O search/verify_exact.py` | 9.615 | 0 | с флагом -O |
+| `cargo run --manifest-path search/Cargo.toml --release -- spotcheck` | 2.177 | 0 | 235 боксов |
+| `python3 search/verify_exact.py --audit` | 1092.480 | 0 | 3 дерева и 5 доп. режимов |
+| `lake build && lake env lean CheckAxioms.lean` | 10.845 | 0 | успех |
+| `.lake/build/bin/verify-wavefront selftest` | 0.074 | 0 | успех |
+| `.lake/build/bin/verify-wavefront spotcheck` | 0.241 | 0 | успех |
+| `python3 -O search/verify_exact.py` | 6.611 | 0 | успех |
+| `cargo run --manifest-path search/Cargo.toml --release -- selftest` | 2.632 | 0 | успех |
+| `cargo run --manifest-path search/Cargo.toml --release -- spotcheck` | 2.531 | 0 | успех |
+| `cargo run --manifest-path search/Cargo.toml --release -- verify16` | 443.582 | 0 | повтор 207 236 узлов |
+| `git rev-parse HEAD && git status --porcelain && git diff --exit-code && git diff --cached --exit-code` | 0.466 | 0 | чистый клон |
 
-### Вложенные вызовы Python --audit
+### Вложенные вызовы Python с параметром `--audit`
 
 | Команда | Время, с | Код | Результат |
 |---|---:|---:|---|
-| `.lake/build/bin/verify-wavefront export` | 0.077 | 0 | успех |
-| `.lake/build/bin/verify-wavefront spotcheck` | 0.256 | 0 | успех |
-| `(cd search && cargo run --release -- spotcheck)` | 1.998 | 0 | успех |
-| `(cd search && cargo run --release -- prellberg)` | 69.244 | 0 | успех |
-| `(cd search && cargo run --release -- check12)` | 587.605 | 0 | успех |
-| `(cd search && cargo run --release -- verify16)` | 551.640 | 0 | успех |
+| `.lake/build/bin/verify-wavefront export` | 0.036 | 0 | успех |
+| `.lake/build/bin/verify-wavefront spotcheck` | 0.228 | 0 | успех |
+| `(cd search && cargo run --release -- spotcheck)` | 1.937 | 0 | успех |
+| `(cd search && cargo run --release -- prellberg)` | 64.619 | 0 | успех |
+| `(cd search && cargo run --release -- check12)` | 547.058 | 0 | успех |
+| `(cd search && cargo run --release -- verify16)` | 470.159 | 0 | успех |
 
 ### Дополнительные контрольные опыты
 
@@ -195,84 +207,57 @@ python3 search/verify_exact.py --audit
 
 | Команда | Время, с | Код | Результат |
 |---|---:|---:|---|
-| `curl -fsSL https://arxiv.org/src/2612.12629v1 -o review-merged/source.tar.gz` | 0.488 | 0 | SHA-256 архива совпал |
-| `python3 ../inputs.py` | 1.358 | 0 | 436 весов |
-| `python3 ../rational.py` | 13.337 | 0 | 24 направления |
-| `python3 ../parents.py` | 4.346 | 0 | веса обоих родителей |
-| `python3 ../generate.py` | 0.362 | 0 | успех |
-| `lake env lean ../All.lean` | 4.057 | 0 | 24 теоремы |
-| `lake env lean ../Zero.lean` | 9.946 | 0 | граница предиката |
-| `lake env lean --run ../Odd.lean` | 5.635 | 0 | Q = 1, 3, 5 отклонены |
-| `rustc --edition 2021 -C overflow-checks=yes ../odd.rs -o ../odd && ../odd` | 7.364 | 0 | Q = 1, 3, 5 отклонены |
-| `.lake/build/bin/verify-wavefront export > ../fresh.txt && cmp search/certificates.txt ../fresh.txt` | 0.093 | 0 | успех |
-| `lake env lean --run ../Dump.lean spotcheck` | 36.140 | 0 | успех |
-| `rustc --edition 2021 -O -C overflow-checks=yes ../dump.rs -o ../dump && ../dump spotcheck` | 25.746 | 0 | успех |
-| `python3 ../dump.py` | 21.315 | 0 | успех |
-| `rustc --edition 2021 -O -C overflow-checks=yes ../negative.rs -o ../negative` | 21.535 | 0 | успех |
-| `../negative prellberg` | 2.482 | 1 | ожидаемый отказ |
-| `../negative check12` | 0.077 | 1 | ожидаемый отказ |
-| `../negative verify16` | 0.087 | 1 | ожидаемый отказ |
-| `python3 ../negative.py` | 1.588 | 1 | ожидаемый отказ |
-| `python3 -O ../negative.py` | 2.883 | 1 | ожидаемый отказ |
-| `python3 search/test_verify_exact.py` | 1.335 | 0 | 3 теста |
-| `cargo run --manifest-path search/Cargo.toml --release -- prellberg --max-depth 0` | 2.549 | 1 | ожидаемый отказ |
-| `cargo run --manifest-path search/Cargo.toml --release -- check12 --max-depth 0` | 2.184 | 1 | ожидаемый отказ |
-| `cargo run --manifest-path search/Cargo.toml --release -- verify16 --max-depth 0` | 3.378 | 1 | ожидаемый отказ |
-| `python3 ../check.py` | 0.661 | 0 | 436 оценок |
-| `python3 ../rays.py` | 36.164 | 0 | 11 520 лучей |
-| `python3 ../tiny.py` | 0.270 | 0 | успех |
-| `lake env lean --run ../Tiny.lean` | 11.796 | 0 | принято 16/16 |
-| `lake env lean --run ../Tiny.lean bad-num` | 3.992 | 1 | отказ 15/16 |
-| `lake env lean --run ../Tiny.lean bad-den` | 4.792 | 1 | отказ 16/17 |
-| `search/target/release/no3inline-search unknown` | 0.041 | 1 | ожидаемый отказ |
-| `git log -2 --format="%H %P" && git merge-base --is-ancestor a5c12d19e9a4e6f4310c5466f5f5e8e96d3e55a2 HEAD && git merge-base --is-ancestor e8eca3787fbcf6de8815cb1c6cee659617d42edd HEAD && git diff HEAD~2 HEAD --check && git diff HEAD~1^2 HEAD --check` | 0.368 | 0 | подтверждены оба родителя |
-| `rustc --edition 2021 -O -C overflow-checks=yes ../bounds.rs -o ../bounds && ../bounds` | 16.948 | 0 | сдвиги, глубины и счётчики |
-| `c++ -std=c++17 -O3 -ftrapv search/six.cpp -o ../six && ../six` | 289.906 | 0 | Приложение A |
-| `python3 ../prepare6.py && c++ -std=c++17 -O3 -ftrapv ../independent6.cpp -o ../independent6 && ../independent6 < ../weights6` | 145.819 | 0 | независимое дерево 6 × 6 |
-| `search/target/release/no3inline-search verify16 --max-depth 63` | 0.081 | 1 | сдвиг на 63 |
-| `search/target/release/no3inline-search check12 --max-depth 15` | 0.137 | 1 | недопустимая сетка |
-| `search/target/release/no3inline-search prellberg --max-depth -1` | 0.063 | 1 | отрицательная глубина |
-| `.lake/build/bin/verify-wavefront selftest extra` | 0.045 | 1 | лишний аргумент |
-| `search/target/release/no3inline-search opt 2 10 2 2 32` | 0.700 | 1 | нет кандидата |
-| `search/target/release/no3inline-search opt 2 3 2 2 32` | 88.539 | 0 | оценка f64 |
-| `c++ -std=c++17 -O3 -ftrapv ../independent.cpp -o ../independent && ../independent < ../weights` | 412.027 | 0 | независимое дерево 16 × 16 |
-| `python3 ../path.py` | 47.599 | 0 | успех |
-| `lake env lean --run ../Path.lean` | 84.169 | 0 | успех |
-| `rustc --edition 2021 -O -C overflow-checks=yes ../path.rs -o ../path && ../path` | 14.434 | 0 | успех |
-| `cmp ../log/pathpy.txt ../log/pathlean.txt && cmp ../log/pathpy.txt ../log/pathrust.txt` | 0.052 | 0 | успех |
-| `python3 ../prepare12.py && c++ -std=c++17 -O3 -ftrapv ../independent12.cpp -o ../independent12 && ../independent12 < ../weights12` | 271.570 | 0 | независимое дерево 12 × 12 |
-| `python3 ../levels.py` | 0.588 | 0 | проверка переходов дерева |
-| `python3 ../check.py full` | 1.164 | 0 | итоговая сверка |
-
-<details>
-<summary>Предварительная проверка коммита 4744117</summary>
-
-При сверке команд обнаружено, что режим selftest работает, но пропущен в подсказке Main.lean на строке 72. После исправления подсказки проверка начата заново на 4a59aac в другом клоне. Ни один результат первой серии не использован вместо повторного прогона. Ниже перечислены завершённые команды предварительной серии.
-
-| Команда | Время, с | Код | Результат |
-|---|---:|---:|---|
-| `git clone --single-branch --branch merge/certificate-audit https://github.com/alexzah-droid/no-three-in-line-lean4.git review-merged/repo` | 2.494 | 0 | из GitHub |
-| `git rev-parse HEAD && git status --porcelain && test ! -e .lake && test ! -e search/target` | 0.165 | 0 | успех |
-| `lake --version && lean --version && python3 --version && rustc --version && cargo --version && c++ --version` | 1.850 | 0 | успех |
-| `python3 ../inputs.py` | 1.270 | 0 | успех |
-| `python3 ../rational.py` | 10.762 | 0 | успех |
-| `lake build` | 45.603 | 0 | успех |
-| `python3 ../generate.py` | 0.464 | 0 | успех |
-| `lake env lean CheckAxioms.lean` | 3.432 | 0 | успех |
-| `lake env lean ../All.lean` | 2.856 | 0 | успех |
-| `lake env lean --run CheckVerifier.lean` | 2.725 | 0 | успех |
-| `.lake/build/bin/verify-wavefront selftest` | 2.621 | 0 | успех |
-| `lake env lean ../Zero.lean` | 10.493 | 0 | успех |
-| `lake env lean --run ../Odd.lean` | 4.322 | 0 | успех |
-| `cargo test --manifest-path search/Cargo.toml` | 16.213 | 0 | успех |
-| `rustc --edition 2021 -C overflow-checks=yes ../odd.rs -o ../odd && ../odd` | 8.252 | 0 | успех |
-| `.lake/build/bin/verify-wavefront export > ../fresh.txt && cmp search/certificates.txt ../fresh.txt` | 0.077 | 0 | успех |
-| `python3 -O search/test_verify_exact.py` | 3.001 | 0 | успех |
-| `lake env lean --run ../Dump.lean spotcheck` | 43.199 | 0 | успех |
-| `cargo run --manifest-path search/Cargo.toml --release -- selftest` | 106.754 | 0 | успех |
-| `c++ -std=c++17 -O3 -ftrapv search/six.cpp -o ../six && ../six` | 297.954 | 0 | успех |
-
-</details>
+| `curl -fsSL https://arxiv.org/src/2612.12629v1 -o review-main/source.tar.gz` | 0.617 | 0 | SHA-256 архива совпал |
+| `python3 ../inputs.py` | 0.452 | 0 | 436 весов |
+| `python3 ../rational.py` | 6.783 | 0 | 24 направления |
+| `python3 ../parents.py` | 2.963 | 0 | веса обоих родителей |
+| `python3 ../generate.py` | 0.207 | 0 | успех |
+| `lake env lean ../All.lean` | 1.937 | 0 | 24 теоремы |
+| `lake env lean ../Zero.lean` | 7.495 | 0 | граница предиката |
+| `lake env lean --run ../Odd.lean` | 2.725 | 0 | Q = 1, 3, 5 отклонены |
+| `rustc --edition 2021 -C overflow-checks=yes ../odd.rs -o ../odd && ../odd` | 3.770 | 0 | Q = 1, 3, 5 отклонены |
+| `.lake/build/bin/verify-wavefront export > ../fresh.txt && cmp search/certificates.txt ../fresh.txt` | 0.063 | 0 | успех |
+| `git fsck --full && python3 ../snapshot.py` | 2.512 | 0 | проверены 22 файла |
+| `lake env lean --run ../Dump.lean spotcheck` | 21.529 | 0 | успех |
+| `rustc --edition 2021 -O -C overflow-checks=yes ../dump.rs -o ../dump && ../dump spotcheck` | 14.223 | 0 | успех |
+| `python3 ../dump.py` | 11.687 | 0 | успех |
+| `rustc --edition 2021 -O -C overflow-checks=yes ../negative.rs -o ../negative` | 17.423 | 0 | успех |
+| `../negative prellberg` | 2.138 | 1 | ожидаемый отказ |
+| `../negative check12` | 0.043 | 1 | ожидаемый отказ |
+| `../negative verify16` | 0.083 | 1 | ожидаемый отказ |
+| `python3 ../negative.py` | 1.013 | 1 | ожидаемый отказ |
+| `python3 -O ../negative.py` | 1.845 | 1 | ожидаемый отказ |
+| `python3 search/test_verify_exact.py` | 1.168 | 0 | 3 теста |
+| `cargo run --manifest-path search/Cargo.toml --release -- prellberg --max-depth 0` | 2.173 | 1 | ожидаемый отказ |
+| `cargo run --manifest-path search/Cargo.toml --release -- check12 --max-depth 0` | 3.524 | 1 | ожидаемый отказ |
+| `cargo run --manifest-path search/Cargo.toml --release -- verify16 --max-depth 0` | 2.980 | 1 | ожидаемый отказ |
+| `python3 ../check.py` | 0.719 | 0 | 436 оценок |
+| `python3 ../rays.py` | 37.149 | 0 | 11 520 лучей |
+| `python3 ../tiny.py` | 0.361 | 0 | успех |
+| `lake env lean --run ../Tiny.lean` | 5.002 | 0 | принято 16/16 |
+| `lake env lean --run ../Tiny.lean bad-num` | 4.645 | 1 | отказ 15/16 |
+| `lake env lean --run ../Tiny.lean bad-den` | 4.241 | 1 | отказ 16/17 |
+| `search/target/release/no3inline-search unknown` | 0.082 | 1 | ожидаемый отказ |
+| `git log -3 --format="%H %P" && git merge-base --is-ancestor a5c12d19e9a4e6f4310c5466f5f5e8e96d3e55a2 HEAD && git merge-base --is-ancestor e8eca3787fbcf6de8815cb1c6cee659617d42edd HEAD && git diff HEAD~3 HEAD --check && git diff HEAD~2^2 HEAD --check` | 0.330 | 0 | подтверждены оба родителя |
+| `rustc --edition 2021 -O -C overflow-checks=yes ../bounds.rs -o ../bounds && ../bounds` | 14.215 | 0 | сдвиги, глубины и счётчики |
+| `c++ -std=c++17 -O3 -ftrapv search/six.cpp -o ../six && ../six` | 207.948 | 0 | Приложение A |
+| `python3 ../prepare6.py && c++ -std=c++17 -O3 -ftrapv ../independent6.cpp -o ../independent6 && ../independent6 < ../weights6` | 129.422 | 0 | независимое дерево 6 × 6 |
+| `search/target/release/no3inline-search verify16 --max-depth 63` | 0.036 | 1 | сдвиг на 63 |
+| `search/target/release/no3inline-search check12 --max-depth 15` | 0.108 | 1 | недопустимая сетка |
+| `search/target/release/no3inline-search prellberg --max-depth -1` | 0.087 | 1 | отрицательная глубина |
+| `.lake/build/bin/verify-wavefront selftest extra` | 0.184 | 1 | лишний аргумент |
+| `search/target/release/no3inline-search opt 2 10 2 2 32` | 0.713 | 1 | нет кандидата |
+| `search/target/release/no3inline-search opt 2 3 2 2 32` | 116.216 | 0 | оценка f64 |
+| `c++ -std=c++17 -O3 -ftrapv ../independent.cpp -o ../independent && ../independent < ../weights` | 401.824 | 0 | независимое дерево 16 × 16 |
+| `python3 ../path.py` | 47.109 | 0 | успех |
+| `lake env lean --run ../Path.lean` | 63.716 | 0 | успех |
+| `rustc --edition 2021 -O -C overflow-checks=yes ../path.rs -o ../path && ../path` | 11.061 | 0 | успех |
+| `cmp ../log/pathpy.txt ../log/pathlean.txt && cmp ../log/pathpy.txt ../log/pathrust.txt` | 0.060 | 0 | успех |
+| `python3 ../prepare12.py && c++ -std=c++17 -O3 -ftrapv ../independent12.cpp -o ../independent12 && ../independent12 < ../weights12` | 223.873 | 0 | независимое дерево 12 × 12 |
+| `python3 ../levels.py` | 0.486 | 0 | проверка переходов дерева |
+| `python3 ../documented.py` | 0.326 | 0 | сверены команды README и статьи |
+| `python3 ../check.py full` | 0.637 | 0 | итоговая сверка |
+| `shasum -a 256 -c ../TRACKED.sha256` | 0.185 | 0 | 22 контрольные суммы |
 
 ## Приложение. Независимый расчёт на Fraction
 
