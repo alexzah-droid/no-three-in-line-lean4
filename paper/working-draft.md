@@ -1,62 +1,101 @@
-# Working note: a 16×16 unwarped quadratic-wavefront certificate for no-three-in-line
+# A 16 × 16 unwarped quadratic-wavefront certificate for no-three-in-line
 
-*Alexander Zakharov — Independent Researcher — alexzah@gmail.com — https://alexzah.ru*  
-*Status: working draft, December 2026. Not the formal manuscript. This is an active, ongoing project (finer/warped wavefronts, fuller formalization, related problems).*
+*[Alexander Zakharov](https://alexzah.ru) · Working draft · December 2026 · Active research project*
 
-**Not the best known bound.** Prellberg's stronger certificate of 12 December 2026 (*A wavefront certificate for the no-three-in-line problem*, https://github.com/ThomasPrellberg/no-three-in-line-wavefront-certificate) proves $\liminf D(n)/n > 1.56400215$ with a warped square-root wavefront on a $40\times 40$ mesh and $41\times 41$ nodal clock corrections (342,858,098 boxes, independently reproduced by Will Kirschenman in `teorth/optimizationproblems#704`; see also the [Optimization Problems catalog entry 98a](https://teorth.github.io/optimizationproblems/constants/98a.html)). The result below is confined to the **unwarped quadratic-wavefront** framework.
+Let $D(n)$ be the largest size of a subset of $\{0,\ldots,n-1\}^2$ with no three collinear. I use [Prellberg's Theorem 2](https://arxiv.org/pdf/2612.12629v1#page=2) and the quadratic order of that paper to obtain
 
-## 1. What is being bounded
+$$\liminf_{n\to\infty}D(n)/n \ge \frac{1566451108197}{1024000000000} > 1.5297374.$$
 
-$D(n)$ is the largest subset of the $n\times n$ integer grid with no three points collinear. The classical construction of Hall, Jackson, Sudbery, and Wild (1975) gives $D(n) \ge (3/2 - o(1))n$. Prellberg ([arXiv:2612.12629v1](https://arxiv.org/abs/2612.12629v1)) recast the construction as a finite quadratic-wavefront check driven by a symmetric nonnegative integer $K\times K$ weight array $B$ with denominator $D$, and with a $6\times 6$ array ($D=10$) proved $\liminf D(n)/n > 1.5050371$.
+This improves the 6 × 6 example in that paper. The [98a catalogue](https://teorth.github.io/optimizationproblems/constants/98a.html) lists 1.53002475 and 1.5347854861 as other reported lower bounds for the same order. Neither value supplies an upper bound on this method. [Prellberg's later 40 × 40 construction](https://github.com/ThomasPrellberg/no-three-in-line-wavefront-certificate/tree/924e1ab610bad0c7973f0f15dccd039c875fef42) uses a warped order and gives a stronger bound above 1.56400215.
 
-## 2. Idea in one paragraph
+## Construction and comparison
 
-The density $\rho(x,y) = B_{ij}/D$ is piecewise constant on the $K\times K$ partition of $[0,1]^2$, and the wavefront functional $J(p)$ depends convexly on the entries of $B$. Candidate arrays are tuned heuristically (single-threaded `f64` AdaGrad in `search/src/main.rs`, mode `opt`) and then certified independently in exact integer arithmetic: the triangular domain $0 \le x \le y \le 1$ is recursively subdivided into boxes, and on every accepted leaf box an integer interval bound proves $J(p) \le J_* < 3.28$.
+The classical Hall–Jackson–Sudbery–Wild construction gives the asymptotic coefficient $3/2$ (see [Prellberg, §1](https://arxiv.org/pdf/2612.12629v1#page=1)). The scaled masses for the $6\times6$ and $12\times12$ examples here are $752518557/500000000$ and $2197999094987/1440000000000$. The $16\times16$ array covers about 99.04% of the difference from $3/2$ to the reported 1.53002475.
 
-## 3. Discrete-to-continuous transfer for arbitrary fixed $K, D$
+For fixed $p$ and a fixed order, each earlier-line integral is linear in the weights. Integrating its square makes $J(p)$ convex. A sequential floating-point AdaGrad search can suggest candidates. The certificate uses the final integer array and a separate exact replay.
 
-Prellberg's Lemma 5 in `arXiv:2612.12629v1` writes out the transfer to eq. (11) for $K=6, D=10$. The same argument extends verbatim to any fixed symmetric nonnegative $K\times K$ integer array $B$ with scale $D > 0$ and rational multiplier $s > 0$:
+## Reduction to a fixed array
 
-1. **Discrete masses and wavefront order.** Assign vertex $v = (v_x, v_y) \in \{0,\dots,n-1\}^2$ the mass $m_v = s\,\rho(v/n)$ where $\rho(x,y) = B_{\lfloor Kx\rfloor,\lfloor Ky\rfloor}/D$, and order vertices by decreasing squared distance $r(v/n) = \|v/n - (1,1)\|_2^2$ (breaking ties arbitrarily). A vertex $w$ precedes $v$ only if $w/n$ lies outside (or on) the circle centered at $(1,1)$ passing through $p = v/n$.
-2. **Line integrals along rational slopes.** Fix a primitive direction $e = (a, j) \in \mathbb{Z}^2$ with $\gcd(|a|, j) = 1$ and $|a| \le j$ (the swapped family $(j, a)$ is identical by symmetry of $B$). Along the discrete line through $v$ in direction $e$, the lattice spacing along the dominant axis is $j/n$. Since $\rho$ is piecewise constant on $K\times K$ squares and the wavefront circle intersects any line in at most two points, the sum of $m_w$ over earlier lattice points on the line differs from the continuous ray integral $s\,f_p(e)/j$ by $O(K/n)$ — hence $s\,A(e,p) + O(1/n)$ uniformly in $p \in [0,1]^2$, where $f_p(w(u))$ is the projected integral of $\rho$ along the earlier portion of the line through $p$ of slope $u \in [-1,1]$.
-3. **Uniform bounded variation of $g(u) = f_p(w(u))^2$.** Write $f_p(w(u)) = \int_{-1}^1 \rho(p + t\,w(u))\,\mathbf{1}_{\text{earlier}}(p, t, u)\,dt$. For any fixed $t \ne 0$, as $u$ varies over $[-1,1]$, the point $p + t\,w(u)$ crosses at most $O(K)$ boundaries of the $K\times K$ grid and at most two boundaries of the wavefront circle (for $t = 0$, the integrand is independent of $u$). Integrating the total variation in $u$ over $t \in [-1,1]$ yields a uniform bound (depending only on $K, B, D$) on the total variation of $f_p(w(\cdot))$ and hence on $g(u) = f_p(w(u))^2$.
-4. **Riemann sum and Möbius inversion.** By bounded variation, for each of the two slope families,
-   $$\sum_{|a| \le j} g(a/j) = j \int_{-1}^1 g(u)\,du + O(1)$$
-   uniformly in $p$ and $j \ge 1$. Restricting to coprime pairs via $\mathbf{1}_{\gcd(|a|,j)=1} = \sum_{\ell \mid \gcd(|a|,j)} \mu(\ell)$ and setting $h = \ell j$ gives
-   $$\sum_{1 \le h \le n} \frac{1}{h^2} \sum_{\substack{|a| \le h \\ \gcd(|a|,h)=1}} g(a/h) = \left(\sum_{\ell \ge 1} \frac{\mu(\ell)}{\ell^2}\right) \left(\int_{-1}^1 g(u)\,du\right) \log n + O\!\left(\sum_{\ell \ge 1} \frac{1 + \log \ell}{\ell^2}\right).$$
-   Since $\sum_{\ell \ge 1} \mu(\ell)/\ell^2 = 1/\zeta(2) = 6/\pi^2$ and $\sum_{\ell \ge 1} (1+\log\ell)/\ell^2 < \infty$, the error is $O(1)$ uniformly in $p$.
-5. **Eq. (11) and uniform $\varepsilon$.** Double counting of the diagonal slopes $u = \pm 1$ between the two families contributes $O(1)$. Multiplying by $1/2$ for unordered collinear pairs $\{u,w\}$ preceding $v$ gives Prellberg's eq. (11) for fixed $K, D$:
-   $$R_v \le \frac{3 s^2}{\pi^2} J(p)\,\log n + O(1), \qquad J(p) = \int_{-1}^1 \bigl(f_p(1,u)^2 + f_p(u,1)^2\bigr)\,du,$$
-   uniformly over all $v \in \{0,\dots,n-1\}^2$. Because the three finite inequalities $s A_1 < 2$, $s \rho_{\max}/2 < 2$, and $3 s^2 J_* < \pi_{\mathrm{lo}}^2 < \pi^2$ hold strictly for our fixed $K, D, B, s$, there exists a uniform $\varepsilon > 0$ satisfying all hypotheses of Prellberg's Theorem 2 (`arXiv:2612.12629v1`), which yields $\liminf_{n\to\infty} D(n)/n \ge s\,S(B)$.
+Use the [16 × 16 integer array B](../No3InLine/NewRecordCert.lean) with $K=16$, $D=1000$, and $s=100150317/10^8$. On $[0,1)^2$ put $\rho(x,y)=B_{\lfloor Kx\rfloor,\lfloor Ky\rfloor}/D$ with zero-based indices, and set it to zero elsewhere. The array is symmetric and nonnegative. It has entry sum 391025 and largest entry 3911. Thus
 
-## 4. Certificate summary (unwarped quadratic wavefront)
+$$S(B)=\int\rho=\frac{15641}{10240},\qquad \rho_{\max}=\frac{3911}{1000}.$$
 
-- Array size $K = 16$, denominator $D = 1000$, symmetric, nonnegative, entry sum $391025$, max entry $3911$.
-- $S(B) = 391025/256000 = 15641/10240 \approx 1.52744140625$.
-- Box subdivision ($Q = 16384, N_0 = 16, \text{maxDepth} = 8$, threshold $328/100$): **207,236 tested nodes**, **155,338 accepted leaves**, **0 unresolved boxes**.
-- Exact peak bound: $J(p) \le J_* = 225399873985759140 / 68719476736000000 = 11269993699287957 / 3435973836800000 \le 3.2799998588 < 3.28$.
-- Rational scaling $s = 100150317 / 100000000$, $\pi_{\mathrm{lo}} = 314159265 / 100000000 < \pi$.
-- Resulting exact bound:
-  $$\liminf_{n\to\infty}\frac{D(n)}{n} \ge s\,S(B) = \frac{1566451108197}{1024000000000} = 1.5297374103486328125 > 1.5297374.$$
+Give the grid site with centre $p=((i+1/2)/n,(j+1/2)/n)$ mass $m_p=s\rho(p)/n$. Omit zero masses and visit the remaining sites in decreasing squared distance from $c=(1,1)$, breaking ties lexicographically in advance. The maximum mass is at most $s\rho_{\max}/n$. Each cell has $n^2/K^2+O(n)$ sites, so the total mass is $nsS(B)+O(1)$.
 
-For comparison within the unwarped quadratic-wavefront family: Prellberg's $6\times 6$ gives $752518557/500000000 > 1.5050371$ (60,572 tested nodes / 45,381 accepted leaves, $J_* \le 3.2799981216$) and our intermediate $12\times 12$ gives $2197999094987/1440000000000 > 1.5263882$ (145,682 tested nodes / 109,189 accepted leaves, $J_* \le 3.2799996176$). The $16\times 16$ value captures over 99.04% of the gap between $3/2$ and the reported numerical lower bound `1.53002475` cited in Prellberg (`arXiv:2612.12629v1`, Section 1, attributed to `radon_spectrist`; not a proven upper bound of the method).
+For an ordered site $v$ and a grid line $L$ write
+$$A_L=\sum_{i\in L}m_i,\qquad
+R_v=\sum_{\substack{j<i<v\\ j,i,v\text{ collinear}}}m_jm_i.$$
 
-## 5. Trust boundary and verification layers
+Theorem 2 requires one fixed $0<\varepsilon<1/4$ such that, uniformly for large $n$, $A_L\le 2-\varepsilon$ and $R_v\le(1-2\varepsilon)\log n$. For any fixed array, the constants implicit in the estimates below can depend on the array, K, D and s. They are independent of the site, line and n. The two estimates adapt [§§4–5 of the paper](https://arxiv.org/pdf/2612.12629v1#page=5) to this new fixed array. The numerical bound in its Lemma 5 applies only to its own array.
 
-1. **Lean 4 kernel (unconditional):** `Basic.lean` proves the definitions and classical $2n$ upper bound; `PrellbergCert.lean` and `NewRecordCert.lean` prove `ValidPrellbergCertificate` (finite integer/rational matrix, line-mass, and scaling predicates) with zero `sorry`, no `native_decide`, and standard axioms only. `jNum/jDen` and `piLoNum/piLoDen` are finite rational parameters in that predicate, not Lean definitions of $J(p)$ or $\pi$.
-2. **Executable integer/rational verifiers:** `search/src/main.rs` (multi-threaded exact `i128`), `No3InLine/WavefrontVerifier.lean` / `Main.lean` (arbitrary-precision `Int`), and `search/verify_exact.py` (`fractions.Fraction`, safe under `python3 -O`) cross-check `evalBox` bit-for-bit on all depth-0 boxes and enforce strict input validation and non-zero exit codes on any failure.
-3. **External mathematics (on paper):** $\pi_{\mathrm{lo}} < \pi$, Appendix A interval-bound soundness, the fixed-$(K,D)$ transfer in Section 3 above, and Prellberg's probabilistic Theorem 2 (`arXiv:2612.12629v1`).
+### Line loads
 
-## 6. Reproduce
+For a primitive integer direction $e$ put $h=\|e\|_\infty$. Consecutive sites on the line are spaced by $1/n$ in the parameter $t$ of $p+te$. The number of constant pieces of the integrand is bounded in terms of K, including lines on cell boundaries by the half-open convention. Therefore
+$$A_L=s\int_{\mathbb R}\rho(p+te)\,dt+O(1/n)$$
+uniformly. The interval inside the square has length at most $1/h$. For $h\ge2$ the leading term is at most $s\rho_{\max}/2=1.958439448935$.
 
-```bash
+For $h=1$ the largest row, column, diagonal and antidiagonal sums are 31919, 31919, 17100 and 28550. In each diagonal family the projected lengths depend affinely on the intercept between successive offsets through vertices, continuously up to those endpoints. At such offsets they give the corresponding diagonal sums divided by $KD$. Axial loads are constant on the half-open strips. Consequently $A_1(B)=31919/16000$ and $sA_1(B)=1.997936230201875$. Take $H=4$ for the short-line rule in the proof of Theorem 2. At $h>H$, the discrete load is at most $s\rho_{\max}(1/5+1/n)=0.783375779574+O(1/n)$.
+
+### Earlier pairs
+
+For $\|w\|_\infty=1$ let
+$$f_p(w)=\int_{\mathbb R}\rho(p+tw)\,\mathbf{1}_{\{|p+tw-c|\ge |p-c|\}}\,dt,\qquad
+J(p)=\int_{-1}^1\left(f_p((1,u))^2+f_p((u,1))^2\right)\,du.$$
+
+The mass preceding $p$ on the line of direction $e$ is at most $sf_p(e/h)/h+O(1/n)$. The circle adds at most two cuts, and ties affect at most two sites on the line. The sum over unordered pairs on that line is at most half the square of its preceding mass. With $O(h)$ directions of each height, the errors from squaring sum to $O(\sum_{h\le n}h(1/(hn)+1/n^2))=O(1)$.
+
+Here is the uniformity argument for the coefficient in equation (11). For either squared function $g(u)$ in $J$, the variation on $[-1,1]$ is bounded independently of $p$. Indeed for fixed $t\ne0$ the moving point crosses $O(K)$ cell edges and the circle at most twice. Along an edge the half-open convention uses one strip. The integrand at $t=0$ is constant, and $|t|>1$ contributes nothing. Integrating the variation bound in $t$, then using boundedness to square, gives the claim. Hence $\sum_{|a|\le j}g(a/j)=j\int_{-1}^1g+O(1)$ by the endpoint rule. Inserting the Möbius divisor sum for coprimality and putting $h=\ell j$, $b=\ell a$ gives
+
+$$\sum_{h\le n}\frac1{h^2}\sum_{\substack{|b|\le h\\(b,h)=1}}g(b/h)
+=\sum_{\ell\le n}\frac{\mu(\ell)}{\ell^2}
+\sum_{j\le n/\ell}\left(\frac1j\int_{-1}^1 g+O(j^{-2})\right)
+=\frac{\log n}{\zeta(2)}\int_{-1}^1 g+O(1).$$
+
+The final error is uniform since $\sum_\ell(1+\log\ell)/\ell^2$ converges. Directions $(h,b)$ and $(b,h)$ together cover the unoriented lines. Duplicated diagonals cost $O(1)$. The pair factor gives $1/(2\zeta(2))=3/\pi^2$, hence
+
+$$R_v\le\frac{3s^2}{\pi^2}J(p)\log n+O(1).$$
+
+## Bounding J on the whole square
+
+Dilate to side $M=KQ$, $Q=16384$, using integer heights. This multiplies $f_p$ by $DM$. Transpose axes by symmetry and reflect the point, corner and array together for each of the two opposite rays. For a closed box $[X,X+d]\times[Y,Y+d]$ in one cell closure and slope $a/N<m<b/N$, $b=a+1$, the contributing ray starts, up to a singleton, at
+
+$$x+\frac{2[(c_x-x)+m(c_y-y)]_+}{1+m^2}.$$
+
+A lower bound uses $X$ outside the fraction, $X+d,Y+d$ inside and $b/N$ in the denominator. The numerator uses $a/N$ for $c_y=M$ and $b/N$ for $c_y=0$. Round down. Extending an integral of nonnegative heights to this start is safe. Extend the initial row downwards, then express the height by signed jumps at successive horizontal edges including the final drop to zero. For the crossing at height $jQ$, the abscissa lies between
+
+$$X+\frac{N(jQ-Y-d)}{b}\quad\text{and}\quad X+d+\frac{N(jQ-Y)}{a}.$$
+
+In each vertical strip the remaining width decreases with the clipped abscissa. Use the floor of the lower limit for a positive jump and the ceiling of the upper limit for a negative jump. At $a=0$ replace the infinite upper limit by $M$ before clipping. All numerators being divided are nonnegative since $jQ\ge Y+d$ at subsequent edges. Cell boundaries have length zero on nonaxial rays, and slope endpoints have measure zero in J.
+
+Cap the sum for opposite rays by $3911M$ using the chord projection. Sum the squared bounds for two axes, two signs and all N intervals to obtain V. Then $J(p)\le V/(D^2M^2N)$ everywhere on the box. Start with whole cells and $N=16$. If $100V>328D^2M^2N$, bisect both coordinates and double N. All divisions by two are exact through depth 8. The closed children cover their parent. Since $X,Y$ are multiples of d, $X>Y$ implies $X\ge Y+d$, and its transpose covers the omitted part by $J(x,y)=J(y,x)$. Diagonal boxes are retained.
+
+The [Rust replay](../search/src/main.rs) tests 207236 nodes, accepts 155338 leaves and leaves zero unresolved. The maximum of $\lceil V/N\rceil$ over accepted leaves is 225399873985759140. Consequently
+
+$$J(p)\le J_*=\frac{225399873985759140}{68719476736000000}
+=\frac{11269993699287957}{3435973836800000}\le 3.2799998588 < 3.28.$$
+
+The measured numerator matters. Replacing this fraction by the subdivision threshold 3.28 loses the required strict inequality for the chosen s.
+
+## Strict margins and conclusion
+
+Set $\pi_{\rm lo}=314159265/10^8$. Machin's identity $\pi=16\arctan(1/5)-4\arctan(1/239)$ follows by the tangent addition formula with the angle in the first quadrant. Truncating the alternating series after eight terms and three terms respectively gives a lower bound greater than $\pi_{\rm lo}$. The rational calculation gives
+
+$$\pi_{\rm lo}^2-3s^2J_*=
+\frac{6334418582252709005367081}{34359738368000000000000000000000}>0,\qquad
+1-\frac{3s^2J_*}{\pi_{\rm lo}^2}>1.86\cdot10^{-8}.$$
+
+Choose $\varepsilon=10^{-9}$. The strict margins absorb the uniform errors for all sufficiently large n in both inequalities and give $A_L\le1-\varepsilon$ for $h>4$. Theorem 2 yields expected size $nsS(B)-o(n)$ for a legal set. Some outcome attains at least that expectation. Dividing by n and taking the lower limit gives the stated fraction, which exceeds 1.5297374 by $10597/1024000000000$.
+
+## Verification boundary and reproduction
+
+The Lean kernel proves the finite matrix and rational predicates with supplied values of J* and the rational approximation to π. It also checks the scaled mass equality. The executable tree, its integral interpretation, the comparison with π, the analytic reduction and Theorem 2 are external to these proofs. Python independently checks the finite inputs and rational margins. The full tree runs in Rust. See the [README](../README.md) for the automated comparison and regression tests.
+
+~~~sh
 lake build && lake env lean CheckAxioms.lean
 .lake/build/bin/verify-wavefront selftest
 .lake/build/bin/verify-wavefront spotcheck
 python3 -O search/verify_exact.py
 cargo run --manifest-path search/Cargo.toml --release -- selftest
 cargo run --manifest-path search/Cargo.toml --release -- spotcheck
-cargo run --manifest-path search/Cargo.toml --release -- prellberg
-cargo run --manifest-path search/Cargo.toml --release -- check12
 cargo run --manifest-path search/Cargo.toml --release -- verify16
-```
+~~~

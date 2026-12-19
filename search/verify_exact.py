@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""
-Independent exact-rational (fractions.Fraction) verifier for Prellberg's
-discrete wavefront theorem (arXiv:2612.12629, Theorems 1-2 & Lemma 5).
-"""
+"""Check rational data and depth zero. --audit also runs the external Rust trees."""
+import argparse
+import json
+from pathlib import Path
+import re
+import subprocess
+import time
 from fractions import Fraction
 
 PI_LO = Fraction(314159265, 100000000)  # 3.14159265 < pi
@@ -50,19 +53,27 @@ RECORD_16x16 = [
     [550, 1077, 2575, 3520, 3060, 2503, 2121, 1802, 1572, 1381, 1223, 1094, 1008, 955, 915, 839],
 ]
 
-def _require(cond, msg):
-    """Runtime check that cannot be disabled by python3 -O / PYTHONOPTIMIZE."""
-    if not cond:
-        raise RuntimeError(f"Verification failed: {msg}")
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def pi_lower_bound():
+    # Machin's identity. Truncate the first alternating series below and the second above.
+    def atan(q, terms):
+        return sum(Fraction((-1)**i, (2*i+1)*q**(2*i+1)) for i in range(terms))
+    return 16*atan(5, 8) - 4*atan(239, 3)
 
 
 def verify_certificate(name, h, d_scale, j_num, j_den, s_num, s_den, target_num, target_den):
     K = len(h)
-    _require(K > 0 and d_scale > 0, "K and d_scale must be positive")
-    _require(j_den > 0 and s_num > 0 and s_den > 0 and target_den > 0, "Denominators and s_num must be positive")
-    _require(all(len(row) == K for row in h), "Not square")
-    _require(all(h[i][j] >= 0 for i in range(K) for j in range(K)), "Negative entry")
-    _require(all(h[i][j] == h[j][i] for i in range(K) for j in range(K)), "Not symmetric")
+    require(K > 0 and all(len(row) == K for row in h), "empty or nonsquare")
+    require(all(type(x) is int and x > 0 for x in
+                (d_scale, j_num, j_den, s_num, s_den, target_num, target_den)), "invalid parameters")
+    require(all(type(w) is int for row in h for w in row), "nonintegral weight")
+    require(0 < PI_LO < pi_lower_bound(), "invalid pi approximation")
+    require(all(h[i][j] >= 0 for i in range(K) for j in range(K)), "Negative entry")
+    require(all(h[i][j] == h[j][i] for i in range(K) for j in range(K)), "Not symmetric")
 
     total = sum(h[i][j] for i in range(K) for j in range(K))
     b_max = max(h[i][j] for i in range(K) for j in range(K))
@@ -85,19 +96,20 @@ def verify_certificate(name, h, d_scale, j_num, j_den, s_num, s_den, target_num,
     s = Fraction(s_num, s_den)
     target = Fraction(target_num, target_den)
 
-    _require(s * A1 < 2, f"s * A1 = {float(s*A1)} >= 2")
-    _require(s * rho_max / 2 < 2, f"s * rho_max / 2 = {float(s*rho_max/2)} >= 2")
-    _require(3 * s * s * J_star < PI_LO * PI_LO, "3*s^2*J* >= pi_lo^2")
-    _require(s * S_B > target, f"s * S_B = {float(s*S_B)} <= {float(target)}")
+    require(s * A1 < 2, f"s * A1 = {float(s*A1)} >= 2")
+    require(s * rho_max / 2 < 2, f"s * rho_max / 2 = {float(s*rho_max/2)} >= 2")
+    require(3 * s * s * J_star < PI_LO * PI_LO, "3*s^2*J* >= pi_lo^2")
+    require(s * S_B > target, f"s * S_B = {float(s*S_B)} <= {float(target)}")
 
     H = int(s * rho_max) + 1
-    _require(s * rho_max / (H + 1) < 1, f"s * rho_max / (H+1) = {float(s*rho_max/(H+1))} >= 1")
+    require(s * rho_max / (H + 1) < 1, f"line cutoff failed at H={H}")
 
-    print(f"=== {name} ===")
+    print(f"=== {name} (arithmetic at supplied J*) ===")
     print(f"  K={K}, D={d_scale}, sum={total}, S(B)={S_B} ({float(S_B):.10f})")
     print(f"  b_max={b_max}, rho_max={rho_max} ({float(rho_max):.6f})")
     print(f"  h=1 maxima (row, col, d11, d1m1) = ({max_row}, {max_col}, {max_d11}, {max_d1m1}) => A1 = {A1} ({float(A1):.10f})")
-    print(f"  J* = {J_star} ({float(J_star):.12f})")
+    upper = -(-J_star * 10**10 // 1)
+    print(f"  J* = {J_star} <= {upper // 10**10}.{upper % 10**10:010d}")
     print(f"  Rational scaling s = {s} ({float(s):.12f})")
     print(f"  CHECK 1 (h=1 lines):  s * A1 = {float(s * A1):.10f} < 2   [PASS]")
     print(f"  CHECK 2 (h>=2 lines): s * rho_max / 2 = {float(s * rho_max / 2):.10f} < 2   [PASS]")
@@ -149,34 +161,99 @@ def eval_box_py(h, q, x, y, d, n):
                 v += z * z
     return v
 
-if __name__ == "__main__":
-    verify_certificate(
-        "Prellberg 6x6 (arXiv:2612.12629)",
-        PRELLBERG_6x6, 10,
-        12678736196647, 3865470566400,
-        100150344, 100000000,
-        15050371, 10000000
-    )
-    verify_certificate(
-        "Intermediate Record 12x12",
-        RECORD_12x12, 100,
-        1267874197961642, 386547056640000,
-        100150321, 100000000,
-        15263882, 10000000
-    )
-    verify_certificate(
-        "16x16 unwarped quadratic wavefront (Dec 19, 2026)",
-        RECORD_16x16, 1000,
-        225399873985759140, 68719476736000000,
-        100150317, 100000000,
-        15297374, 10000000
-    )
-    print("\n=== Depth-0 exact-int spotcheck ===")
-    for name, h, q in [
-        ("Prellberg 6x6", PRELLBERG_6x6, 32768),
-        ("Record 12x12", RECORD_12x12, 16384),
-        ("Record 16x16", RECORD_16x16, 16384),
-    ]:
+ROOT = Path(__file__).resolve().parents[1]
+EXPORT = ROOT / 'search' / 'certificates.txt'
+LEAN = ROOT / '.lake' / 'build' / 'bin' / 'verify-wavefront'
+# Rust mode, independent weights, D, Q, depth, peak, denominator, scale and target numerators, nodes.
+CASES = (
+    ("prellberg", PRELLBERG_6x6, 10, 32768, 11, 12678736196647, 3865470566400, 100150344, 15050371, 60572),
+    ("check12", RECORD_12x12, 100, 16384, 8, 1267874197961642, 386547056640000, 100150321, 15263882, 145682),
+    ("verify16", RECORD_16x16, 1000, 16384, 8, 225399873985759140, 68719476736000000, 100150317, 15297374, 207236),
+)
+
+
+def check_inputs(data):
+    lines = data.splitlines()
+    require(len(lines) == len(CASES), "wrong number of cases")
+    for line, case in zip(lines, CASES):
+        mode, h, d, q, depth, num, den, scale, target, _ = case
         k = len(h)
-        vals = [eval_box_py(h, q, i*q, j*q, q, 16) for i in range(k) for j in range(i, k)]
-        print(f"  {name} depth-0 ({len(vals)} boxes): maxV={max(vals)}, checksum={sum(vals)}")
+        expected = [k,d,q,16,depth,328,100,num,den,scale,10**8,314159265,10**8,target,10**7]
+        expected.extend(w for row in h for w in row)
+        require(list(map(int, line.split())) == expected, f"{mode}: export mismatch")
+        require(den == (d*k*q)**2 and q % (1 << depth) == 0, f"{mode}: invalid grid")
+
+
+def check_result(case, output):
+    mode, h, d, q, depth, num, den, scale, _, nodes = case
+    records = re.findall(r"^PASS K=(\d+) tested=(\d+) leaves=(\d+) unresolved=(\d+) peak=(\d+)/(\d+)$",
+                         output, re.MULTILINE)
+    require(len(records) == 1, f"{mode}: missing or duplicate result")
+    k, tested, leaves, unresolved, peak, divisor = map(int, records[0])
+    require(k == len(h) and tested == nodes and 0 < leaves <= tested and unresolved == 0,
+            f"{mode}: incomplete or unexpected tree")
+    require(divisor == (d*k*q)**2 and peak*den == num*divisor, f"{mode}: peak mismatch")
+    stats = re.findall(r"^depths=(\[[0-9, ]+\]) elapsed=[0-9]+\.[0-9]+s\n"
+                       r"accepted=(\[[0-9, ]+\]) diagonal=(\[[0-9, ]+\]) scaled_mass=(\d+)/(\d+)$",
+                       output, re.MULTILINE)
+    require(len(stats) == 1, f"{mode}: missing or duplicate tree details")
+    per_depth, accepted, diagonal = map(json.loads, stats[0][:3])
+    require(all(len(a) == depth+1 for a in (per_depth, accepted, diagonal)),
+            f"{mode}: wrong number of levels")
+    require(sum(per_depth) == tested and sum(accepted) == leaves,
+            f"{mode}: counter mismatch")
+    # Reconstruct the parents from the bottom up. Each diagonal split
+    # supplies two diagonal children and one off-diagonal child.
+    children = diag_children = area = 0
+    for i in range(depth, -1, -1):
+        split_diag, rem = divmod(diag_children, 2)
+        split_off, extra = divmod(children - 3*split_diag, 4)
+        require(not rem and not extra and split_off >= 0 and diagonal[i] <= accepted[i],
+                f"{mode}: invalid subdivision at depth {i}")
+        require(per_depth[i] == accepted[i] + split_diag + split_off,
+                f"{mode}: missing nodes at depth {i}")
+        children, diag_children = per_depth[i], diagonal[i] + split_diag
+        area += (2*accepted[i] - diagonal[i]) * (q >> i)**2
+    require((children, diag_children, area) == (k*(k+1)//2, k, (k*q)**2),
+            f"{mode}: incomplete coverage")
+    a, b = map(int, stats[0][3:])
+    require(b > 0 and Fraction(a,b) == Fraction(scale*sum(map(sum,h)), 10**8*d*k*k),
+            f"{mode}: scaled mass mismatch")
+
+
+def command(args, cwd=ROOT):
+    print("+", *args, flush=True)
+    start = time.monotonic()
+    result = subprocess.run(args, cwd=cwd, text=True, stdout=subprocess.PIPE, check=True)
+    print(f"wall time {time.monotonic()-start:.3f}s", flush=True)
+    return result.stdout
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--audit", action="store_true", help="compare Lean export and run Rust replays")
+    audit = parser.parse_args().audit
+    data = EXPORT.read_text()
+    check_inputs(data)
+    if audit:
+        require(command([str(LEAN), "export"]) == data, "rebuild Lean and compare its export")
+    spots = []
+    for mode, h, d, q, depth, num, den, scale, target, _ in CASES:
+        k = len(h)
+        verify_certificate(f"{k}x{k}", h, d, num, den, scale, 10**8, target, 10**7)
+        vals = [eval_box_py(h, q, i*q, j*q, q, 16) for i in range(k) for j in range(i,k)]
+        spots.append(f"{k}x{k} depth-0 ({len(vals)} boxes): maxV={max(vals)}, checksum={sum(vals)}")
+    print(*spots, sep="\n", flush=True)
+    if audit:
+        rust = ["cargo", "run", "--release", "--"]
+        for lines in (command([str(LEAN), "spotcheck"]), command(rust+["spotcheck"], ROOT/"search")):
+            require(lines.splitlines() == spots, "depth-0 mismatch")
+        for case in CASES:
+            result = command(rust+[case[0]], ROOT/"search")
+            check_result(case, result)
+            print(result, end="", flush=True)
+        print("PASS all three trees matched the Lean export and the rational checks")
+
+
+if __name__ == "__main__":
+    main()

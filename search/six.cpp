@@ -1,10 +1,9 @@
 // Reference verifier adapted from Appendix A of Thomas Prellberg,
-// "A discrete wavefront construction for the no-three-in-line problem",
+// "A discrete wavefront construction for the no-three-in-line problem".
 // https://arxiv.org/abs/2612.12629v1
-// Licensed under CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
-// Note: whitespace, indentation, and line breaks are reformatted relative to
-// the arXiv TeX source; the C++ token sequence and program output are
-// identical to Appendix A of arXiv:2612.12629v1.
+// CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+// Changes to the TeX listing are this attribution and formatting
+// (whitespace, indentation and line breaks). The algorithm is unchanged.
 
 #include <algorithm>
 #include <cstdio>

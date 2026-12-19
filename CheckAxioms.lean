@@ -10,3 +10,4 @@ import No3InLine
 #print axioms No3InLine.new_record_16x16_valid
 #print axioms No3InLine.new_record_16x16_beats_prellberg
 #print axioms No3InLine.new_record_16x16_beats_12x12
+#print axioms No3InLine.scaled_mass_16x16

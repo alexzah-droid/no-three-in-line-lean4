@@ -2,11 +2,9 @@
   No3InLine/Basic.lean
   Formal definitions of the No-Three-in-Line problem on the n x n integer grid,
   a formally proved upper bound (card <= 2 * n), and a verified decidable checker.
-  Note on trust boundary: the asymptotic wavefront certificate modules
-  (PrellbergCert.lean, NewRecordCert.lean) verify all finite matrix, line-mass,
-  and rational scaling inequalities inside the Lean 4 kernel conditional on the
-  Rust-certified exact box bound J(p) <= J_* and pi_lo < pi, with Theorem 2 of
-  Prellberg (arXiv:2612.12629) invoked externally.
+  The kernel checks finite arithmetic on the supplied data.
+  The box enclosure, comparison with π, analytic reduction and Prellberg's
+  Theorem 2 (arXiv:2612.12629) enter the asymptotic argument externally.
 -/
 
 namespace No3InLine

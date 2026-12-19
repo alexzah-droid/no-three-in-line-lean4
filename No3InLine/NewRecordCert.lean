@@ -2,10 +2,9 @@
   No3InLine/NewRecordCert.lean
   Formal machine-checked certificates for our 12x12 (1.5263882) and 16x16 (1.5297374)
   symmetric integer weight arrays strictly improving Prellberg's arXiv:2612.12629
-  bound (1.5050371). The Lean 4 kernel verifies all matrix, line-mass (h = 1 and
-  h >= 2), and rational wavefront-scaling inequalities conditional on the
-  Rust-certified exact box bound J(p) <= J_* and pi_lo < pi; Theorem 2 of
-  Prellberg (arXiv:2612.12629) is invoked externally.
+  bound (1.5050371). The kernel checks finite arithmetic on the supplied data.
+  The box enclosure, comparison with π, analytic reduction and Prellberg's
+  Theorem 2 (arXiv:2612.12629) enter the asymptotic argument externally.
 -/
 import No3InLine.PrellbergCert
 
@@ -73,34 +72,30 @@ def newRecord16Cert : WavefrontCert := {
   targetDen := 10000000
 }
 
-/-- Formal kernel-verified proof that our 12x12 certificate satisfies all matrix,
-    line-mass (h = 1 and h >= 2), and rational wavefront-scaling inequalities of
-    ValidPrellbergCertificate, conditional on the Rust-certified exact box bound
-    J(p) <= J_* and pi_lo < pi (with Theorem 2 of arXiv:2612.12629 invoked
-    externally for liminf D(n)/n >= 1.5263882). -/
+/-- Finite arithmetic for this array and the supplied rational parameters. -/
 theorem new_record_12x12_valid : ValidPrellbergCertificate newRecord12Cert := by decide +kernel
 
 theorem new_record_16x16_sum : totalSum newRecord16Matrix = 391025 := by decide +kernel
 theorem new_record_16x16_max_row : maxRowSum 16 newRecord16Matrix = 31919 := by decide +kernel
 theorem new_record_16x16_max_entry : maxEntry newRecord16Matrix = 3911 := by decide +kernel
 
-/-- Formal kernel-verified proof that our 16x16 certificate satisfies all matrix,
-    line-mass (h = 1 and h >= 2), and rational wavefront-scaling inequalities of
-    ValidPrellbergCertificate, conditional on the Rust-certified exact box bound
-    J(p) <= J_* and pi_lo < pi (with Theorem 2 of arXiv:2612.12629 invoked
-    externally for liminf D(n)/n >= 1.5297374). -/
+/-- Finite arithmetic for this array and the supplied rational parameters. -/
 theorem new_record_16x16_valid : ValidPrellbergCertificate newRecord16Cert := by decide +kernel
 
-/-- Formal proof that our 16x16 bound strictly beats Prellberg's 6x6 bound
-    (1.5297374 > 1.5050371). -/
+/-- Compare the two specified rational targets by cross multiplication. -/
 theorem new_record_16x16_beats_prellberg :
     newRecord16Cert.targetNum * prellbergCert.targetDen >
     prellbergCert.targetNum * newRecord16Cert.targetDen := by decide +kernel
 
-/-- Formal proof that our 16x16 bound strictly beats our 12x12 bound
-    (1.5297374 > 1.5263882). -/
+/-- Compare the two specified rational targets by cross multiplication. -/
 theorem new_record_16x16_beats_12x12 :
     newRecord16Cert.targetNum * newRecord12Cert.targetDen >
     newRecord12Cert.targetNum * newRecord16Cert.targetDen := by decide +kernel
+
+/-- Exact equality for the scaled mass, with denominators cleared. -/
+theorem scaled_mass_16x16 :
+    (newRecord16Cert.sNum : Int) * totalSum newRecord16Cert.h * 1024000000000 =
+    1566451108197 * (newRecord16Cert.sDen : Int) * newRecord16Cert.dScale *
+      (newRecord16Cert.k : Int)^2 := by decide +kernel
 
 end No3InLine

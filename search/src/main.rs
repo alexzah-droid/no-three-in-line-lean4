@@ -25,16 +25,7 @@ impl Matrix {
         Self { k, d_scale, h, b_max }
     }
 
-    fn is_square(&self) -> bool {
-        self.k > 0 && self.h.len() == self.k && self.h.iter().all(|row| row.len() == self.k)
-    }
-
-    fn is_nonneg(&self) -> bool {
-        self.h.iter().all(|row| row.iter().all(|&v| v >= 0))
-    }
-
     fn is_symmetric(&self) -> bool {
-        if !self.is_square() { return false; }
         for i in 0..self.k {
             for j in 0..self.k {
                 if self.h[i][j] != self.h[j][i] { return false; }
@@ -129,31 +120,46 @@ fn ray(mat: &Matrix, q: i64, m: i64, mut x: i64, mut y: i64, d: i64, a: i64, n: 
     sum
 }
 
+#[derive(Default)]
 struct VerifyStats {
-    boxes: Vec<u64>,       // tested nodes per depth (internal + leaves)
-    leaves: Vec<u64>,      // accepted leaves per depth
-    unresolved: u64,       // boxes that failed threshold and could not be subdivided
+    boxes: Vec<u64>,
+    leaves: Vec<u64>,
+    diagonal: Vec<u64>, // accepted leaves touching the diagonal with x == y
+    unresolved: u64,   // failures encountered before workers stopped
     peak: i128,
     passed: bool,
 }
 
 impl VerifyStats {
-    fn failed(max_depth: usize) -> Self {
+    fn start(depth: usize) -> Self {
         Self {
-            boxes: vec![0; max_depth + 1],
-            leaves: vec![0; max_depth + 1],
-            unresolved: 0,
-            peak: 0,
-            passed: false,
+            boxes: vec![0; depth + 1], leaves: vec![0; depth + 1],
+            diagonal: vec![0; depth + 1], passed: true, ..Self::default()
         }
     }
 
-    fn total_nodes(&self) -> u64 {
-        self.boxes.iter().sum()
-    }
+    fn total_nodes(&self) -> u64 { self.boxes.iter().sum() }
+    fn total_leaves(&self) -> u64 { self.leaves.iter().sum() }
 
-    fn total_leaves(&self) -> u64 {
-        self.leaves.iter().sum()
+    // An off-diagonal split contributes four nodes. A diagonal split
+    // contributes three, two of which are diagonal.
+    fn complete(&self, k: usize) -> bool {
+        if !self.passed || self.unresolved != 0 || self.boxes.is_empty()
+            || self.boxes.len() != self.leaves.len() || self.boxes.len() != self.diagonal.len()
+        { return false; }
+        let mut diag = k as u128;
+        let mut nodes = diag * (diag + 1) / 2;
+        for i in 0..self.boxes.len() {
+            let leaves = self.leaves[i] as u128;
+            let on_diag = self.diagonal[i] as u128;
+            if nodes != self.boxes[i] as u128 || on_diag > diag || on_diag > leaves
+                || leaves - on_diag > nodes - diag
+            { return false; }
+            let split_diag = diag - on_diag;
+            nodes = 4 * (nodes - leaves) - split_diag;
+            diag = 2 * split_diag;
+        }
+        nodes == 0 && diag == 0
     }
 }
 
@@ -176,47 +182,48 @@ fn eval_box(mat: &Matrix, q: i64, x: i64, y: i64, d: i64, n: i64) -> i128 {
     v
 }
 
-/// Multi-threaded exact i128 box-subdivision verifier matching Prellberg's Appendix A.
-///
-/// Enforced preconditions (returns `passed = false` if any fails):
-/// - `mat.k > 0`, `mat.d_scale > 0`, `q > 0`, `n0 > 0`, `thresh_num > 0`, `thresh_den > 0`, `num_threads > 0`
-/// - `mat` is square, nonnegative, and symmetric (symmetry is required because `eval_box` swaps axes without transposing `h`)
-/// - all intermediate products fit in `i64` / `i128` without overflow
-/// - before every required subdivision, `d >= 2 && d % 2 == 0` (otherwise returns failure so no width-1 strip can be dropped).
+// Reject inadmissible inputs before shifts, division, allocation or any ray.
+// In particular, swapping coordinates in eval_box requires B = transpose(B).
+fn checked_denominator(
+    mat: &Matrix, q: i64, n0: i64, depth: usize, tn: i128, td: i128,
+) -> Option<i128> {
+    if mat.k == 0 || mat.d_scale <= 0 || q <= 0 || n0 <= 0 || tn <= 0 || td <= 0
+        || depth >= 63 || q % (1_i64 << depth) != 0
+        || mat.h.len() != mat.k || mat.h.iter().any(|r| r.len() != mat.k)
+        || !mat.is_symmetric() || mat.h.iter().flatten().any(|&v| v < 0)
+        || mat.h.iter().flatten().max() != Some(&mat.b_max)
+    { return None; }
+
+    let k = i64::try_from(mat.k).ok()?;
+    let m = k.checked_mul(q)?;
+    let n = n0.checked_mul(1_i64 << depth)?;
+    let cap = mat.b_max.checked_mul(m)?;
+    // 4 N² M bounds 2 N |w|, N²+b² and the largest cut numerator.
+    4_i64.checked_mul(n)?.checked_mul(n)?.checked_mul(m)?;
+    m.checked_mul(5)?; // start <= X + 4M
+    n.checked_mul(m)?.checked_add(n)?.checked_add(m)?;
+    // Each of at most k+1 signed jumps per strip uses at most its width.
+    cap.checked_mul(k.checked_add(1)?)?.checked_mul(2)?;
+    // Bound a complete quadtree by twice the size of its last level.
+    let width = (k as u64).checked_mul(1_u64 << depth)?;
+    width.checked_mul(width)?.checked_mul(2)?;
+    let n = i128::from(n);
+    let vmax = i128::from(cap).checked_pow(2)?.checked_mul(4*n)?;
+    vmax.checked_mul(td)?;
+    vmax.checked_add(n)?;
+    let den = (i128::from(mat.d_scale) * i128::from(m)).checked_pow(2)?;
+    den.checked_mul(tn)?.checked_mul(n)?;
+    Some(den)
+}
+
 fn verify_matrix_parallel(
     mat: &Matrix, q: i64, n0: i64, max_depth: usize,
     thresh_num: i128, thresh_den: i128, num_threads: usize
 ) -> VerifyStats {
-    if mat.k == 0
-        || mat.d_scale <= 0
-        || q <= 0
-        || n0 <= 0
-        || thresh_num <= 0
-        || thresh_den <= 0
-        || num_threads == 0
-        || max_depth >= 60
-        || !mat.is_square()
-        || !mat.is_nonneg()
-        || !mat.is_symmetric()
-    {
-        return VerifyStats::failed(max_depth);
-    }
-
-    let Some(m) = (mat.k as i64).checked_mul(q) else {
-        return VerifyStats::failed(max_depth);
-    };
-    if n0.checked_shl(max_depth as u32).is_none() || mat.b_max.checked_mul(m).is_none() {
-        return VerifyStats::failed(max_depth);
-    }
-    let d128 = mat.d_scale as i128;
-    let m128 = m as i128;
-    let Some(d2m2) = d128
-        .checked_mul(d128)
-        .and_then(|v| v.checked_mul(m128))
-        .and_then(|v| v.checked_mul(m128))
-    else {
-        return VerifyStats::failed(max_depth);
-    };
+    let invalid = VerifyStats::default();
+    if num_threads == 0 { return invalid; }
+    let Some(d2m2) = checked_denominator(mat, q, n0, max_depth, thresh_num, thresh_den)
+        else { return invalid; };
 
     let mut work: Vec<(i64, i64)> = Vec::new();
     for i in 0..mat.k {
@@ -227,16 +234,10 @@ fn verify_matrix_parallel(
 
     let work = Arc::new(Mutex::new(work));
     let mat_arc = Arc::new(mat.clone());
-    let results = Arc::new(Mutex::new(VerifyStats {
-        boxes: vec![0; max_depth + 1],
-        leaves: vec![0; max_depth + 1],
-        unresolved: 0,
-        peak: 0,
-        passed: true,
-    }));
+    let results = Arc::new(Mutex::new(VerifyStats::start(max_depth)));
 
     fn test(
-        mat: &Matrix, q: i64, m: i64, d2m2: i128, n0: i64, max_depth: usize,
+        mat: &Matrix, q: i64, d2m2: i128, n0: i64, max_depth: usize,
         thresh_num: i128, thresh_den: i128,
         x: i64, y: i64, d: i64, depth: usize, stats: &mut VerifyStats
     ) {
@@ -247,37 +248,32 @@ fn verify_matrix_parallel(
         let v = eval_box(mat, q, x, y, d, n);
         if v * thresh_den <= thresh_num * d2m2 * (n as i128) {
             stats.leaves[depth] += 1;
+            if x == y { stats.diagonal[depth] += 1; }
             let ceil_v_n = (v + (n as i128) - 1) / (n as i128);
             if ceil_v_n > stats.peak { stats.peak = ceil_v_n; }
             return;
         }
         if depth == max_depth || d < 2 || d % 2 != 0 {
-            stats.passed = false;
             stats.unresolved += 1;
+            stats.passed = false;
             return;
         }
         let d2 = d / 2;
         for j in 0..4 {
             test(
-                mat, q, m, d2m2, n0, max_depth, thresh_num, thresh_den,
+                mat, q, d2m2, n0, max_depth, thresh_num, thresh_den,
                 x + d2 * (j % 2), y + d2 * (j / 2), d2, depth + 1, stats
             );
         }
     }
 
     let mut handles = Vec::new();
-    for _ in 0..num_threads {
+    for _ in 0..num_threads.min(mat.k * (mat.k + 1) / 2) {
         let work = Arc::clone(&work);
         let mat_arc = Arc::clone(&mat_arc);
         let results = Arc::clone(&results);
         handles.push(thread::spawn(move || {
-            let mut local = VerifyStats {
-                boxes: vec![0; max_depth + 1],
-                leaves: vec![0; max_depth + 1],
-                unresolved: 0,
-                peak: 0,
-                passed: true,
-            };
+            let mut local = VerifyStats::start(max_depth);
             loop {
                 let item = {
                     let mut w = work.lock().unwrap();
@@ -285,7 +281,7 @@ fn verify_matrix_parallel(
                 };
                 let Some((x, y)) = item else { break; };
                 test(
-                    &mat_arc, q, m, d2m2, n0, max_depth, thresh_num, thresh_den,
+                    &mat_arc, q, d2m2, n0, max_depth, thresh_num, thresh_den,
                     x, y, q, 0, &mut local
                 );
                 if !local.passed { break; }
@@ -297,6 +293,7 @@ fn verify_matrix_parallel(
             for i in 0..=max_depth {
                 res.boxes[i] += local.boxes[i];
                 res.leaves[i] += local.leaves[i];
+                res.diagonal[i] += local.diagonal[i];
             }
         }));
     }
@@ -305,12 +302,10 @@ fn verify_matrix_parallel(
 }
 
 // ============================================================================
-// SINGLE-THREADED f64 HEURISTIC OPTIMIZER (Convex optimization via diagonal AdaGrad)
-// Note: only the exact i128 box verifier above is multi-threaded; this optimizer
-// runs sequentially in f64 and is NOT part of the rigorous certification pipeline.
+// HEURISTIC SEARCH (sequential f64 AdaGrad on sampled constraints)
 // ============================================================================
 
-/// Compute exact segment lengths in each symmetric variable index (0..num_vars)
+/// Estimate segment lengths in f64 in each symmetric variable index (0..num_vars)
 /// along the two opposite rays from (x, y) in direction (1, u) with |u| <= 1,
 /// restricted to |p + t*(1,u) - (1,1)| >= |p - (1,1)|.
 fn line_weights(k: usize, x: f64, y: f64, u: f64, var_idx: &[Vec<usize>], out: &mut Vec<(usize, f64)>) {
@@ -421,7 +416,7 @@ fn optimize_k(k: usize, d_scale: i64, grid_per_cell: usize, n_ang: usize, iters:
     let samples = build_samples(k, grid_per_cell, n_ang, &var_idx);
     println!("K={}: {} symmetric vars, {} sample points, built in {:.2}s", k, nv, samples.len(), t0.elapsed().as_secs_f64());
 
-    // Build linear constraints A_1(rho) <= 2 (rows, diag11, diag1m1)
+    // Build the linear forms used in the A_1 / 1.995 search penalty.
     let mut lin_cons: Vec<Vec<(usize, f64)>> = Vec::new();
     // Rows (cols are identical by symmetry)
     for i in 0..k {
@@ -490,10 +485,9 @@ fn optimize_k(k: usize, d_scale: i64, grid_per_cell: usize, n_ang: usize, iters:
     let mut grad = vec![0.0_f64; nv];
 
     for iter in 0..iters {
-        // Compute J(p) for all sample points (sequential f64)
+        // Compute J(p) for all sample points sequentially
         let mut j_vals = vec![0.0_f64; samples.len()];
         let mut max_j = 0.0_f64;
-        let mut argmax_p = 0usize;
 
         for (pi_idx, sp) in samples.iter().enumerate() {
             let mut jv = 0.0;
@@ -507,30 +501,25 @@ fn optimize_k(k: usize, d_scale: i64, grid_per_cell: usize, n_ang: usize, iters:
             j_vals[pi_idx] = jv;
             if jv > max_j {
                 max_j = jv;
-                argmax_p = pi_idx;
             }
         }
 
         // Compute linear constraints
         let mut max_a1 = 0.0_f64;
-        let mut argmax_a1 = 0usize;
-        for (ci, con) in lin_cons.iter().enumerate() {
+        for con in &lin_cons {
             let mut val = 0.0;
             for &(vid, w) in con {
                 val += w * rho[vid];
             }
             if val > max_a1 {
                 max_a1 = val;
-                argmax_a1 = ci;
             }
         }
 
         let mut max_r = 0.0_f64;
-        let mut argmax_r = 0usize;
         for v in 0..nv {
             if rho[v] > max_r {
                 max_r = rho[v];
-                argmax_r = v;
             }
         }
 
@@ -559,7 +548,7 @@ fn optimize_k(k: usize, d_scale: i64, grid_per_cell: usize, n_ang: usize, iters:
         let mut weights = Vec::new();
         let mut wsum = 0.0;
 
-        // Collect all J(p) within 20/beta of phi
+        // Collect all J(p) within 20 / beta of phi
         for (pi_idx, &jv) in j_vals.iter().enumerate() {
             let val = c_j * jv.sqrt();
             let diff = beta * (val - phi);
@@ -569,7 +558,7 @@ fn optimize_k(k: usize, d_scale: i64, grid_per_cell: usize, n_ang: usize, iters:
                 weights.push((0usize, pi_idx, ew, jv));
             }
         }
-        // Collect all A_1 constraints within 20/beta of phi
+        // Collect all A_1 constraints within 20 / beta of phi
         for (ci, con) in lin_cons.iter().enumerate() {
             let mut val = 0.0;
             for &(vid, w) in con { val += w * rho[vid]; }
@@ -613,8 +602,7 @@ fn optimize_k(k: usize, d_scale: i64, grid_per_cell: usize, n_ang: usize, iters:
             }
         }
 
-        // Subtract component along var_mult so we stay on constant-mass hyperplane
-        // Wait: instead of projecting grad, do AdaGrad step on Phi(rho) - lambda * mean_rho, then renormalize!
+        // Take an AdaGrad step using the mass penalty, then renormalize.
         // Since Phi is homogeneous of degree 1, minimizing Phi(rho) / mean_rho has gradient:
         // (grad_Phi - (Phi / mean_rho) * grad_mean_rho) / mean_rho
         let ratio = phi / mean_rho;
@@ -626,10 +614,10 @@ fn optimize_k(k: usize, d_scale: i64, grid_per_cell: usize, n_ang: usize, iters:
             rho[v] -= lr * gv / g2[v].sqrt();
         }
         normalize(&mut rho);
-        let _ = (argmax_p, argmax_a1, argmax_r);
+
     }
 
-    // Rescale best_rho so its true optimal scaling s ≈ 1.0, then round to integers with denominator d_scale
+    // Rescale using the sampled score, then round with denominator d_scale.
     let mean_best = (0..nv).map(|v| var_mult[v] * best_rho[v]).sum::<f64>() / ((k * k) as f64);
     let scale_to_opt = best_score / mean_best;
     let mut h = vec![vec![0i64; k]; k];
@@ -656,351 +644,260 @@ fn optimize_k(k: usize, d_scale: i64, grid_per_cell: usize, n_ang: usize, iters:
     mat
 }
 
-fn parse_max_depth(args: &[String], default_depth: usize) -> usize {
-    for i in 2..args.len() {
-        if args[i] == "--max-depth" {
-            if let Some(val) = args.get(i + 1).and_then(|s| s.parse::<usize>().ok()) {
-                return val;
-            }
-            eprintln!("ERROR: --max-depth requires a non-negative integer");
-            std::process::exit(2);
-        }
-    }
-    default_depth
-}
-
-fn verify_and_check_cert(
-    label: &str,
-    mat: &Matrix,
+// Generated by verify-wavefront export. The Python audit also checks the
+// numerical fields and every weight against an independent copy.
+const DATA: &str = include_str!("../certificates.txt");
+struct Case {
+    mat: Matrix,
     q: i64,
     n0: i64,
-    max_depth: usize,
-    thresh_num: i128,
-    thresh_den: i128,
-    expected_sum: i64,
-    expected_bmax: i64,
-    expected_j_num: i128,
-    expected_j_den: i128,
-    s_num: i128,
-    s_den: i128,
-    num_threads: usize,
-) {
-    let m = (mat.k as i64) * q;
-    let d2m2: i128 = (mat.d_scale as i128)
-        * (mat.d_scale as i128)
-        * (m as i128)
-        * (m as i128);
-    let t0 = Instant::now();
-    let stats = verify_matrix_parallel(mat, q, n0, max_depth, thresh_num, thresh_den, num_threads);
-    let dt = t0.elapsed();
+    depth: usize,
+    tn: i128,
+    td: i128,
+    j_num: i128,
+    j_den: i128,
+    scale_num: i128,
+    scale_den: i128,
+}
 
-    println!("=== {} ===", label);
-    println!("Tested nodes per depth:   {:?} (total={})", stats.boxes, stats.total_nodes());
-    println!("Accepted leaves per depth:{:?} (total={})", stats.leaves, stats.total_leaves());
-    println!("Unresolved boxes:         {}", stats.unresolved);
-    println!("Passed:                   {}", stats.passed);
-
-    if !stats.passed {
-        eprintln!(
-            "VERIFICATION FAILED for {} (unresolved={}, elapsed={:.3}s). Exiting non-zero; no bound claimed.",
-            label,
-            stats.unresolved,
-            dt.as_secs_f64()
-        );
-        std::process::exit(1);
+// Accept only the three published schedules. Input has 15 integer fields
+// followed by the flattened matrix. Every value here fits in i64.
+fn cases(data: &str) -> Result<Vec<Case>, String> {
+    let mut result = Vec::new();
+    let mut lines = data.lines();
+    for (k,d,q,depth,sum,maximum,scale) in [
+        (6,10,32768,11,541,31,100150344),
+        (12,100,16384,8,21947,391,100150321),
+        (16,1000,16384,8,391025,3911,100150317),
+    ] {
+        let line = lines.next().ok_or("missing certificate")?;
+        let a = line.split_whitespace().map(str::parse::<i64>)
+            .collect::<Result<Vec<_>, _>>().map_err(|e| e.to_string())?;
+        if a.len() != 15 + k*k || a[..7] != [k as i64,d,q,16,depth,328,100]
+            || a[7..15].iter().any(|&v| v <= 0) || a[15..].iter().any(|&v| v < 0)
+        { return Err(format!("invalid data or schedule for {k}")); }
+        let mat = Matrix::new(a[15..].chunks_exact(k).map(|row| row.to_vec()).collect(), d);
+        // Check the maximum before summing so even malformed inputs sum safely.
+        if mat.b_max != maximum || mat.total_sum() != sum || a[9..11] != [scale,100000000] {
+            return Err(format!("invalid weight summary or scale for {k}"));
+        }
+        let c = Case { scale_num: a[9] as i128, scale_den: a[10] as i128, mat, q, n0: a[3], depth: depth as usize, tn: a[5] as i128,
+            td: a[6] as i128, j_num: a[7] as i128, j_den: a[8] as i128 };
+        if checked_denominator(&c.mat,q,c.n0,c.depth,c.tn,c.td) != Some(c.j_den) {
+            return Err(format!("invalid matrix, arithmetic range or denominator for {k}"));
+        }
+        result.push(c);
     }
+    if lines.next().is_some() { return Err("unexpected extra certificate".into()); }
+    Ok(result)
+}
 
-    // Matrix & parameter identity checks
-    if !mat.is_symmetric() || mat.total_sum() != expected_sum || mat.b_max != expected_bmax {
-        eprintln!(
-            "CERTIFICATE MISMATCH for {}: sym={}, sum={} (expected {}), b_max={} (expected {})",
-            label,
-            mat.is_symmetric(),
-            mat.total_sum(),
-            expected_sum,
-            mat.b_max,
-            expected_bmax
-        );
-        std::process::exit(1);
+fn spotcheck(c: &Case) -> Result<(), String> {
+    let mat = &c.mat;
+    let k = mat.k as i64;
+    let mut max_v = 0;
+    let mut checksum = 0i128;
+    let mut count = 0;
+    for i in 0..k {
+        for j in i..k {
+            let v = eval_box(mat, c.q, i*c.q, j*c.q, c.q, c.n0);
+            max_v = max_v.max(v);
+            checksum = checksum.checked_add(v).ok_or("checksum overflow")?;
+            count += 1;
+        }
     }
+    println!("{k}x{k} depth-0 ({count} boxes): maxV={max_v}, checksum={checksum}");
+    Ok(())
+}
 
-    // Exact i128 cross-multiplication against hardcoded certificate J* = expected_j_num / expected_j_den
-    let cross_ok = stats.peak.checked_mul(expected_j_den)
-        .zip(expected_j_num.checked_mul(d2m2))
-        .map(|(lhs, rhs)| lhs <= rhs)
-        .unwrap_or(false);
-    let exact_ok = stats.peak == expected_j_num && d2m2 == expected_j_den;
-
-    println!("Exact peak / D^2*M^2:     {} / {}", stats.peak, d2m2);
-    println!("Certificate J*:           {} / {} (cross_ok={}, exact_ok={})", expected_j_num, expected_j_den, cross_ok, exact_ok);
-
-    if !cross_ok || !exact_ok {
-        eprintln!(
-            "PEAK MISMATCH for {}: got {} / {}, expected {} / {}",
-            label, stats.peak, d2m2, expected_j_num, expected_j_den
-        );
-        std::process::exit(1);
+fn confirm(c: &Case, stats: &VerifyStats) -> Result<(), String> {
+    if !stats.complete(c.mat.k) {
+        return Err(format!("incomplete tree for K={} tested={} leaves={} unresolved={} (no certified peak)",
+            c.mat.k,stats.total_nodes(),stats.total_leaves(),stats.unresolved));
     }
+    let den = checked_denominator(&c.mat,c.q,c.n0,c.depth,c.tn,c.td)
+        .ok_or("invalid verification parameters")?;
+    if den != c.j_den || stats.peak != c.j_num || stats.peak.checked_mul(c.j_den).ok_or("peak overflow")?
+        != c.j_num.checked_mul(den).ok_or("reference overflow")? {
+        return Err(format!("peak mismatch: {}/{} vs {}/{}",stats.peak,den,c.j_num,c.j_den));
+    }
+    Ok(())
+}
 
-    // Exact rational lower bound s * S(B) (matching Lean & Python certificates)
-    let exact_bound_num: i128 = s_num * (mat.total_sum() as i128);
-    let exact_bound_den: i128 = s_den * (mat.k as i128) * (mat.k as i128) * (mat.d_scale as i128);
-    let j_star_f64 = (stats.peak as f64) / (d2m2 as f64);
-    let s_b_f64 = (mat.total_sum() as f64) / ((mat.k * mat.k) as f64 * (mat.d_scale as f64));
-    let exact_bound_f64 = (exact_bound_num as f64) / (exact_bound_den as f64);
+fn replay(c: &Case) -> Result<(), String> {
+    let start = Instant::now();
+    let stats = verify_matrix_parallel(&c.mat,c.q,c.n0,c.depth,c.tn,c.td,8);
+    confirm(c,&stats)?;
+    let k = c.mat.k;
+    // cases() pins all factors in the scaled mass to small positive values.
+    let mass_num = c.scale_num * i128::from(c.mat.total_sum());
+    let mass_den = c.scale_den * (k as i128).pow(2) * i128::from(c.mat.d_scale);
+    println!("PASS K={k} tested={} leaves={} unresolved={} peak={}/{}",
+             stats.total_nodes(), stats.total_leaves(), stats.unresolved, stats.peak, c.j_den);
+    println!("depths={:?} elapsed={:.3}s",stats.boxes,start.elapsed().as_secs_f64());
+    println!("accepted={:?} diagonal={:?} scaled_mass={mass_num}/{mass_den}",
+             stats.leaves, stats.diagonal);
+    Ok(())
+}
 
-    println!(
-        "Exact s*S(B):             {} / {} (approx f64: {:.12})",
-        exact_bound_num, exact_bound_den, exact_bound_f64
-    );
-    println!(
-        "Approx f64 summary:       J*={:.12}, S(B)={:.12}, A1={:.10}, rho_max={:.6}, elapsed={:.3}s",
-        j_star_f64,
-        s_b_f64,
-        mat.a1_bound(),
-        mat.rho_max(),
-        dt.as_secs_f64()
-    );
+// The five auxiliary thresholds cannot rescue a failed mandatory replay.
+fn explore12(c: &Case) -> Result<(), String> {
+    for (tn,n0) in [(329,16),(330,16),(336,8),(336,16),(337,8)] {
+        let stats = verify_matrix_parallel(&c.mat,c.q,n0,c.depth,tn,100,8);
+        if !stats.complete(c.mat.k) { return Err(format!("incomplete auxiliary run {tn}/100 N0={n0}")); }
+        println!("auxiliary threshold={tn}/100 N0={n0} tested={} leaves={} unresolved={} peak={}/{}",
+            stats.total_nodes(),stats.total_leaves(),stats.unresolved,stats.peak,c.j_den);
+    }
+    Ok(())
+}
+
+fn search(args: &[String]) -> Result<(), String> {
+    let mut p = [6usize,100,2000,6,96];
+    if args.len() > p.len() { return Err("too many search parameters".into()); }
+    for (v,s) in p.iter_mut().zip(args) {
+        *v = s.parse().map_err(|_|format!("invalid search parameter {s}"))?;
+    }
+    let [k,d,iters,gpc,nang] = p;
+    if k < 2 || p.contains(&0) || i64::try_from(d).is_err() { return Err("invalid search parameters".into()); }
+    let mat = optimize_k(k,d as i64,gpc,nang,iters);
+    for tn in 328..=332 {
+        let den = checked_denominator(&mat,16384,16,8,tn,100).ok_or("unsafe search range")?;
+        let stats = verify_matrix_parallel(&mat,16384,16,8,tn,100,8);
+        if stats.complete(mat.k) && stats.peak > 0 {
+            let j = stats.peak as f64 / den as f64;
+            let scale = (std::f64::consts::PI / (3.0*j).sqrt())
+                .min(2.0 / mat.a1_bound().max(mat.rho_max()/2.0));
+            let score = mat.total_sum() as f64 * scale / (k*k) as f64 / d as f64;
+            println!("threshold={tn}/100 peak={}/{den} estimated score (f64)={score:.10}",stats.peak);
+            return Ok(());
+        }
+    }
+    Err("search found no nonzero candidate within depth 8".into())
+}
+
+fn selftest() -> Result<(), String> {
+    let m = Matrix::new(vec![vec![1]], 1);
+    let asym = Matrix::new(vec![vec![1,2],vec![0,1]], 1);
+    for (mat,q,workers) in [(&m,1,1),(&m,3,1),(&asym,4,1),(&m,4,0),(&m,0,1)] {
+        let r = verify_matrix_parallel(mat,q,16,1,1,100,workers);
+        if r.passed || !r.boxes.is_empty() { return Err("invalid input reached the tree".into()); }
+    }
+    let short = verify_matrix_parallel(&m,2,16,0,1,100,1);
+    let valid = verify_matrix_parallel(&m,2,16,1,4,1,1);
+    if short.passed || short.unresolved != 1 || !valid.complete(1) || valid.peak <= 0 {
+        return Err("unexpected depth or positive control result".into());
+    }
+    println!("PASS 5 invalid inputs, depth exhaustion and valid control");
+    Ok(())
+}
+
+fn run(args: &[String]) -> Result<(), String> {
+    let mode = args.first().map(String::as_str).unwrap_or("prellberg");
+    if mode == "opt" { return search(&args[1..]); }
+    let mut all = cases(DATA)?;
+    let id = match mode {
+        "spotcheck" if args.len() == 1 => return all.iter().try_for_each(spotcheck),
+        "selftest" if args.len() == 1 => return selftest(),
+        "prellberg" => 0,
+        "check12" => 1,
+        "verify16" => 2,
+        _ => return Err(format!("unknown mode or unexpected arguments: {mode}")),
+    };
+    let c = &mut all[id];
+    match args.get(1..).unwrap_or_default() {
+        [] => (),
+        [flag,value] if flag == "--max-depth" => {
+            let depth = value.parse::<usize>().map_err(|_| "invalid maximum depth")?;
+            if checked_denominator(&c.mat,c.q,c.n0,depth,c.tn,c.td) != Some(c.j_den) {
+                return Err("unsafe depth or inexact grid".into());
+            }
+            c.depth = depth;
+        }
+        _ => return Err("expected --max-depth followed by a nonnegative integer".into()),
+    }
+    replay(c)?;
+    if id == 1 { explore12(c)?; }
+    Ok(())
 }
 
 fn main() {
-    let args: Vec<String> = env::args().collect();
-    let mode = args.get(1).map(|s| s.as_str()).unwrap_or("prellberg");
-    if mode == "prellberg" {
-        let h = vec![
-            vec![0, 27, 28, 23, 22, 19],
-            vec![27, 31, 14, 12, 12, 21],
-            vec![28, 14, 5, 8, 10, 15],
-            vec![23, 12, 8, 7, 8, 12],
-            vec![22, 12, 10, 8, 7, 10],
-            vec![19, 21, 15, 12, 10, 9],
-        ];
-        let mat = Matrix::new(h, 10);
-        let max_depth = parse_max_depth(&args, 11);
-        verify_and_check_cert(
-            "Prellberg 6x6 (arXiv:2612.12629)",
-            &mat,
-            32768,
-            16,
-            max_depth,
-            328,
-            100,
-            541,
-            31,
-            12678736196647,
-            3865470566400,
-            100150344,
-            100000000,
-            8,
-        );
-    } else if mode == "opt" {
-        let k: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(6);
-        let d_scale: i64 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(100);
-        let iters: usize = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(2000);
-        let gpc: usize = args.get(5).and_then(|s| s.parse().ok()).unwrap_or(6);
-        let nang: usize = args.get(6).and_then(|s| s.parse().ok()).unwrap_or(96);
-        let mat = optimize_k(k, d_scale, gpc, nang, iters);
+    if let Err(message) = run(&env::args().skip(1).collect::<Vec<_>>()) {
+        eprintln!("FAIL: {message}");
+        std::process::exit(1);
+    }
+}
 
-        let q: i64 = 16384;
-        let m = (k as i64) * q;
-        let d2m2: i128 = (d_scale as i128) * (d_scale as i128) * (m as i128) * (m as i128);
-        let mut any_passed = false;
-        for &(tn, td) in &[(328i128, 100i128), (329, 100), (330, 100), (331, 100), (332, 100)] {
-            let t0 = Instant::now();
-            let stats = verify_matrix_parallel(&mat, q, 16, 8, tn, td, 8);
-            if stats.passed {
-                any_passed = true;
-                let j_star = (stats.peak as f64) / (d2m2 as f64);
-                let s_b = (mat.total_sum() as f64) / ((k * k) as f64 * (d_scale as f64));
-                let s_j = std::f64::consts::PI / (3.0 * j_star).sqrt();
-                let s_a = 2.0 / mat.a1_bound().max(mat.rho_max() / 2.0);
-                let s_eff = s_j.min(s_a);
-                let bound = s_b * s_eff;
-                println!(
-                    "VERIFIED thresh={}/{}: nodes={} leaves={} ({:?}), peak={}, d2m2={}, approx J*={:.10}, approx s_j={:.6}, approx s_a={:.6}, HEURISTIC f64 BOUND ESTIMATE = {:.10} (in {:.2}s; use verify_exact.py/Lean for rigorous rational bound)",
-                    tn, td, stats.total_nodes(), stats.total_leaves(), &stats.boxes[..=8], stats.peak, d2m2, j_star, s_j, s_a, bound, t0.elapsed().as_secs_f64()
-                );
-                break;
-            } else {
-                println!(
-                    "  thresh={}/{} did not pass within depth 8 (nodes={}, unresolved={}, {:.2}s)",
-                    tn, td, stats.total_nodes(), stats.unresolved, t0.elapsed().as_secs_f64()
-                );
-            }
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reject_invalid_inputs_before_visiting_any_box() {
+        let m = Matrix::new(vec![vec![1]], 1);
+        for (q,n,d,tn,td,threads) in [
+            (1,16,1,1,100,1), (3,16,1,1,100,1), (6,16,2,1,100,1),
+            (0,16,1,1,100,1), (2,0,1,1,100,1), (2,16,1,1,0,1),
+            (2,16,1,1,100,0), (2,16,63,1,100,1), (2,i64::MAX,0,1,100,1),
+            (2,16,1,i128::MAX,100,1), (2,16,1,1,i128::MAX,1),
+        ] {
+            let r = verify_matrix_parallel(&m,q,n,d,tn,td,threads);
+            assert!(!r.passed && r.boxes.is_empty());
         }
-        if !any_passed {
-            eprintln!("opt: no threshold passed within depth 8.");
-            std::process::exit(1);
+        for a in [Matrix::new(vec![vec![1,0],vec![1,1]],1),
+                  Matrix::new(vec![vec![1]],0), Matrix::new(vec![],1),
+                  Matrix::new(vec![vec![i64::MAX]],1)] {
+            assert!(!verify_matrix_parallel(&a,2,16,1,1,100,1).passed);
         }
-    } else if mode == "check12" {
-        let h = vec![
-            vec![0, 0, 0, 265, 336, 359, 336, 318, 303, 260, 149, 67],
-            vec![0, 0, 215, 390, 305, 205, 185, 204, 200, 228, 260, 199],
-            vec![0, 215, 390, 391, 201, 141, 127, 119, 134, 148, 193, 326],
-            vec![265, 390, 391, 184, 120, 98, 95, 94, 98, 123, 152, 269],
-            vec![336, 305, 201, 120, 81, 71, 67, 74, 82, 113, 129, 216],
-            vec![359, 205, 141, 98, 71, 66, 64, 68, 80, 109, 110, 176],
-            vec![336, 185, 127, 95, 67, 64, 61, 65, 80, 98, 93, 147],
-            vec![318, 204, 119, 94, 74, 68, 65, 71, 84, 89, 82, 124],
-            vec![303, 200, 134, 98, 82, 80, 80, 84, 89, 90, 76, 107],
-            vec![260, 228, 148, 123, 113, 109, 98, 89, 90, 91, 80, 98],
-            vec![149, 260, 193, 152, 129, 110, 93, 82, 76, 80, 72, 93],
-            vec![67, 199, 326, 269, 216, 176, 147, 124, 107, 98, 93, 86],
-        ];
-        let mat = Matrix::new(h, 100);
-        let max_depth = parse_max_depth(&args, 8);
-        // Mandatory certificate mode: thresh=328/100, N0=16, max_depth=8
-        verify_and_check_cert(
-            "Intermediate 12x12 (mandatory cert mode 328/100, N0=16)",
-            &mat,
-            16384,
-            16,
-            max_depth,
-            328,
-            100,
-            21947,
-            391,
-            1267874197961642,
-            386547056640000,
-            100150321,
-            100000000,
-            8,
-        );
-    } else if mode == "verify16" {
-        let h = vec![
-            vec![0, 0, 0, 0, 2334, 3164, 3652, 3750, 3557, 3311, 3127, 2922, 2541, 1916, 1095, 550],
-            vec![0, 0, 0, 1186, 3707, 3229, 3093, 2538, 2337, 2587, 2668, 2632, 2645, 2533, 1669, 1077],
-            vec![0, 0, 652, 3855, 3908, 3521, 2125, 1574, 1665, 1498, 1591, 1750, 1850, 2343, 2959, 2575],
-            vec![0, 1186, 3855, 3906, 3911, 2447, 1548, 1342, 1210, 1228, 1160, 1232, 1381, 1634, 2233, 3520],
-            vec![2334, 3707, 3908, 3911, 2349, 1453, 1160, 1058, 980, 973, 1008, 1030, 1172, 1478, 1796, 3060],
-            vec![3164, 3229, 3521, 2447, 1453, 989, 843, 730, 752, 741, 808, 883, 1046, 1385, 1561, 2503],
-            vec![3652, 3093, 2125, 1548, 1160, 843, 717, 684, 670, 691, 743, 838, 1030, 1302, 1350, 2121],
-            vec![3750, 2538, 1574, 1342, 1058, 730, 684, 636, 627, 654, 680, 824, 1005, 1187, 1178, 1802],
-            vec![3557, 2337, 1665, 1210, 980, 752, 670, 627, 598, 630, 680, 828, 936, 1066, 1028, 1572],
-            vec![3311, 2587, 1498, 1228, 973, 741, 691, 654, 630, 619, 723, 831, 871, 947, 929, 1381],
-            vec![3127, 2668, 1591, 1160, 1008, 808, 743, 680, 680, 723, 792, 871, 857, 885, 837, 1223],
-            vec![2922, 2632, 1750, 1232, 1030, 883, 838, 824, 828, 831, 871, 897, 883, 889, 784, 1094],
-            vec![2541, 2645, 1850, 1381, 1172, 1046, 1030, 1005, 936, 871, 857, 883, 856, 886, 759, 1008],
-            vec![1916, 2533, 2343, 1634, 1478, 1385, 1302, 1187, 1066, 947, 885, 889, 886, 873, 819, 955],
-            vec![1095, 1669, 2959, 2233, 1796, 1561, 1350, 1178, 1028, 929, 837, 784, 759, 819, 756, 915],
-            vec![550, 1077, 2575, 3520, 3060, 2503, 2121, 1802, 1572, 1381, 1223, 1094, 1008, 955, 915, 839],
-        ];
-        let mat = Matrix::new(h, 1000);
-        let max_depth = parse_max_depth(&args, 8);
-        verify_and_check_cert(
-            "16x16 unwarped quadratic wavefront",
-            &mat,
-            16384,
-            16,
-            max_depth,
-            328,
-            100,
-            391025,
-            3911,
-            225399873985759140,
-            68719476736000000,
-            100150317,
-            100000000,
-            8,
-        );
-    } else if mode == "selftest" {
-        // M2 negative tests: odd d / d=1 subdivision, asymmetric matrix, zero threads, max_depth=0
-        let mat1 = Matrix::new(vec![vec![1]], 1);
-        let st_odd = verify_matrix_parallel(&mat1, 1, 16, 1, 1, 100, 1);
-        let mat_asym = Matrix::new(vec![vec![1, 2], vec![0, 1]], 1);
-        let st_asym = verify_matrix_parallel(&mat_asym, 4, 16, 1, 328, 100, 1);
-        let st_zero_thr = verify_matrix_parallel(&mat1, 4, 16, 1, 328, 100, 0);
-        let st_zero_q = verify_matrix_parallel(&mat1, 0, 16, 1, 328, 100, 1);
-        println!(
-            "Negative test (Q=1, d=1 odd subdivision): passed={}, nodes={}, leaves={}, unresolved={}, peak={}",
-            st_odd.passed, st_odd.total_nodes(), st_odd.total_leaves(), st_odd.unresolved, st_odd.peak
-        );
-        println!("Negative test (asymmetric matrix):        passed={}", st_asym.passed);
-        println!("Negative test (num_threads=0):            passed={}", st_zero_thr.passed);
-        println!("Negative test (Q=0):                      passed={}", st_zero_q.passed);
-        if !st_odd.passed && st_odd.unresolved == 1 && !st_asym.passed && !st_zero_thr.passed && !st_zero_q.passed {
-            println!("All Rust negative tests properly rejected [PASS]");
-        } else {
-            eprintln!("ERROR: a Rust negative test unexpectedly passed [FAIL]");
-            std::process::exit(1);
+    }
+
+    #[test]
+    fn positive_and_negative_controls() {
+        let mut c = cases(DATA).unwrap().remove(0);
+        c.depth = 0;
+        assert!(replay(&c).is_err());
+        let mut r = VerifyStats::start(0);
+        r.boxes[0] = 21;
+        r.leaves[0] = 21;
+        r.diagonal[0] = 6;
+        r.peak = c.j_num;
+        assert!(confirm(&c,&r).is_ok());
+        r.passed = false;
+        assert!(confirm(&c,&r).is_err());
+        r.passed = true;
+        r.peak -= 1;
+        assert!(confirm(&c,&r).is_err());
+        r.peak += 1;
+        c.j_den += 1;
+        assert!(confirm(&c,&r).is_err());
+        let m = Matrix::new(vec![vec![1]],1);
+        let valid = verify_matrix_parallel(&m,2,16,1,4,1,1);
+        assert!(valid.passed && valid.total_leaves() == 1 && valid.peak > 0);
+    }
+
+    #[test]
+    fn inconsistent_counts_and_invalid_options_are_rejected() {
+        selftest().unwrap();
+        let mut r = VerifyStats::start(1);
+        r.boxes = vec![1,3];
+        r.leaves = vec![0,3];
+        r.diagonal = vec![0,2];
+        assert!(r.complete(1));
+        r.diagonal[1] = 1;
+        assert!(!r.complete(1));
+        r.diagonal[1] = 2;
+        r.unresolved = 1;
+        assert!(!r.complete(1));
+        for x in ["0","-1","15","99999999999999999999"] {
+            assert!(run(&["verify16".into(),"--max-depth".into(),x.into()]).is_err());
         }
-    } else if mode == "spotcheck" {
-        let cases: Vec<(&str, Vec<Vec<i64>>, i64, i64)> = vec![
-            (
-                "Prellberg 6x6",
-                vec![
-                    vec![0, 27, 28, 23, 22, 19],
-                    vec![27, 31, 14, 12, 12, 21],
-                    vec![28, 14, 5, 8, 10, 15],
-                    vec![23, 12, 8, 7, 8, 12],
-                    vec![22, 12, 10, 8, 7, 10],
-                    vec![19, 21, 15, 12, 10, 9],
-                ],
-                10,
-                32768,
-            ),
-            (
-                "Record 12x12",
-                vec![
-                    vec![0, 0, 0, 265, 336, 359, 336, 318, 303, 260, 149, 67],
-                    vec![0, 0, 215, 390, 305, 205, 185, 204, 200, 228, 260, 199],
-                    vec![0, 215, 390, 391, 201, 141, 127, 119, 134, 148, 193, 326],
-                    vec![265, 390, 391, 184, 120, 98, 95, 94, 98, 123, 152, 269],
-                    vec![336, 305, 201, 120, 81, 71, 67, 74, 82, 113, 129, 216],
-                    vec![359, 205, 141, 98, 71, 66, 64, 68, 80, 109, 110, 176],
-                    vec![336, 185, 127, 95, 67, 64, 61, 65, 80, 98, 93, 147],
-                    vec![318, 204, 119, 94, 74, 68, 65, 71, 84, 89, 82, 124],
-                    vec![303, 200, 134, 98, 82, 80, 80, 84, 89, 90, 76, 107],
-                    vec![260, 228, 148, 123, 113, 109, 98, 89, 90, 91, 80, 98],
-                    vec![149, 260, 193, 152, 129, 110, 93, 82, 76, 80, 72, 93],
-                    vec![67, 199, 326, 269, 216, 176, 147, 124, 107, 98, 93, 86],
-                ],
-                100,
-                16384,
-            ),
-            (
-                "Record 16x16",
-                vec![
-                    vec![0, 0, 0, 0, 2334, 3164, 3652, 3750, 3557, 3311, 3127, 2922, 2541, 1916, 1095, 550],
-                    vec![0, 0, 0, 1186, 3707, 3229, 3093, 2538, 2337, 2587, 2668, 2632, 2645, 2533, 1669, 1077],
-                    vec![0, 0, 652, 3855, 3908, 3521, 2125, 1574, 1665, 1498, 1591, 1750, 1850, 2343, 2959, 2575],
-                    vec![0, 1186, 3855, 3906, 3911, 2447, 1548, 1342, 1210, 1228, 1160, 1232, 1381, 1634, 2233, 3520],
-                    vec![2334, 3707, 3908, 3911, 2349, 1453, 1160, 1058, 980, 973, 1008, 1030, 1172, 1478, 1796, 3060],
-                    vec![3164, 3229, 3521, 2447, 1453, 989, 843, 730, 752, 741, 808, 883, 1046, 1385, 1561, 2503],
-                    vec![3652, 3093, 2125, 1548, 1160, 843, 717, 684, 670, 691, 743, 838, 1030, 1302, 1350, 2121],
-                    vec![3750, 2538, 1574, 1342, 1058, 730, 684, 636, 627, 654, 680, 824, 1005, 1187, 1178, 1802],
-                    vec![3557, 2337, 1665, 1210, 980, 752, 670, 627, 598, 630, 680, 828, 936, 1066, 1028, 1572],
-                    vec![3311, 2587, 1498, 1228, 973, 741, 691, 654, 630, 619, 723, 831, 871, 947, 929, 1381],
-                    vec![3127, 2668, 1591, 1160, 1008, 808, 743, 680, 680, 723, 792, 871, 857, 885, 837, 1223],
-                    vec![2922, 2632, 1750, 1232, 1030, 883, 838, 824, 828, 831, 871, 897, 883, 889, 784, 1094],
-                    vec![2541, 2645, 1850, 1381, 1172, 1046, 1030, 1005, 936, 871, 857, 883, 856, 886, 759, 1008],
-                    vec![1916, 2533, 2343, 1634, 1478, 1385, 1302, 1187, 1066, 947, 885, 889, 886, 873, 819, 955],
-                    vec![1095, 1669, 2959, 2233, 1796, 1561, 1350, 1178, 1028, 929, 837, 784, 759, 819, 756, 915],
-                    vec![550, 1077, 2575, 3520, 3060, 2503, 2121, 1802, 1572, 1381, 1223, 1094, 1008, 955, 915, 839],
-                ],
-                1000,
-                16384,
-            ),
-        ];
-        println!("=== Rust Depth-0 exact-i128 spotcheck ===");
-        for (name, h, d_scale, q) in cases {
-            let mat = Matrix::new(h, d_scale);
-            let k = mat.k as i64;
-            let mut count = 0usize;
-            let mut max_v: i128 = 0;
-            let mut checksum: i128 = 0;
-            for i in 0..k {
-                for j in i..k {
-                    let v = eval_box(&mat, q, i * q, j * q, q, 16);
-                    if v > max_v { max_v = v; }
-                    checksum += v;
-                    count += 1;
-                }
-            }
-            println!("  {} depth-0 ({} boxes): maxV={}, checksum={}", name, count, max_v, checksum);
-        }
-    } else {
-        eprintln!("Usage: search [prellberg|check12|verify16|spotcheck|selftest|opt] [--max-depth N]");
-        std::process::exit(2);
+        assert!(run(&["selftest".into(),"extra".into()]).is_err());
+    }
+
+    #[test]
+    fn bad_schedule_denominator_or_matrix_is_rejected() {
+        assert!(cases(&DATA.replacen("32768 16 11","32768 16 12",1)).is_err());
+        assert!(cases(&DATA.replacen("3865470566400","3865470566401",1)).is_err());
+        assert!(cases(&DATA.replacen("0 27 28 23","0 26 28 23",1)).is_err());
+        assert!(run(&["unknown".to_string()]).is_err());
     }
 }

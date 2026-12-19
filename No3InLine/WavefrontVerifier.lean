@@ -77,11 +77,13 @@ def isSymmetric (k : Nat) (h : List (List Int)) : Bool :=
   (List.range k).all (fun i =>
     (List.range k).all (fun j => getEntry h i j == getEntry h j i))
 
-/-- Exact finite certificate predicate capturing all algebraic, line-mass,
-    and wavefront-scaling inequalities of Prellberg's Theorem 1 & 2 (arXiv:2612.12629). -/
+/-- Finite arithmetic at the supplied rational J and pi parameters.
+    This predicate does not relate those inputs to the integral or to real π.
+    The analytic reduction and the execution of the box search are external. -/
 def ValidPrellbergCertificate (c : WavefrontCert) : Prop :=
   c.k > 0 ∧
   c.dScale > 0 ∧
+  c.jNum > 0 ∧
   c.jDen > 0 ∧
   c.sNum > 0 ∧
   c.sDen > 0 ∧
@@ -166,19 +168,16 @@ def evalBox (k : Nat) (hArr : Array (Array Int)) (bMax q m : Int)
           v := v + z * z
     return v
 
-/-- Recursive box-subdivision verifier matching Prellberg's Appendix A.
-    Preconditions (enforced at runtime, returning (false, 0, 0) if violated):
-    - k > 0, dScale > 0, q > 0, n0 > 0, threshNum > 0, threshDen > 0
-    - h is a square k x k nonnegative symmetric matrix (symmetry is required
-      because evalBox swaps axes without transposing h)
-    - before every required subdivision, d >= 2 and d % 2 == 0 (otherwise
-      returns failure so no strip of width 1 can ever be dropped).
-    Returns (passed, testedNodes, peak) where J(p) <= peak / (D^2 * M^2). -/
+/-- Executable subdivision following Appendix A. Transposition requires a symmetric
+    square matrix. Exact dyadic bisection requires 2^maxDepth to divide q.
+    The recursive step also checks d ≥ 2 and even before each split.
+    The peak is meaningful only on success. Its denominator is (D*k*q)^2.
+    Soundness of this program as an integral bound is argued in the paper. -/
 partial def verifyBoxes (k : Nat) (dScale : Int) (h : List (List Int))
     (q n0 : Int) (maxDepth : Nat) (threshNum threshDen : Int) : Bool × Nat × Int :=
-  if k == 0 || dScale ≤ 0 || q ≤ 0 || n0 ≤ 0 || threshNum ≤ 0 || threshDen ≤ 0 then
-    (false, 0, 0)
-  else if !isSquare k h || !isNonneg h || !isSymmetric k h then
+  if k == 0 || dScale ≤ 0 || q ≤ 0 || n0 ≤ 0 || threshNum ≤ 0 || threshDen ≤ 0 ||
+     maxDepth > q.toNat.log2 || q % ((2 : Int) ^ maxDepth) != 0 ||
+     !isSquare k h || !isNonneg h || !isSymmetric k h then
     (false, 0, 0)
   else
     let hArr : Array (Array Int) := (h.map List.toArray).toArray
