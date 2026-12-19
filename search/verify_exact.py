@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
-"""
-Independent exact-rational (fractions.Fraction) verifier for Prellberg's
-discrete wavefront theorem (arXiv:2612.12629, Theorems 1-2 & Lemma 5).
-"""
+"""Check rational data and depth zero. --audit also runs the external Rust trees."""
+import argparse
+from pathlib import Path
+import re
+import subprocess
+import time
 from fractions import Fraction
 
 PI_LO = Fraction(314159265, 100000000)  # 3.14159265 < pi
@@ -50,11 +52,27 @@ RECORD_16x16 = [
     [550, 1077, 2575, 3520, 3060, 2503, 2121, 1802, 1572, 1381, 1223, 1094, 1008, 955, 915, 839],
 ]
 
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def pi_lower_bound():
+    # Machin's identity. Truncate the first alternating series below and the second above.
+    def atan(q, terms):
+        return sum(Fraction((-1)**i, (2*i+1)*q**(2*i+1)) for i in range(terms))
+    return 16*atan(5, 8) - 4*atan(239, 3)
+
+
 def verify_certificate(name, h, d_scale, j_num, j_den, s_num, s_den, target_num, target_den):
     K = len(h)
-    assert all(len(row) == K for row in h), "Not square"
-    assert all(h[i][j] >= 0 for i in range(K) for j in range(K)), "Negative entry"
-    assert all(h[i][j] == h[j][i] for i in range(K) for j in range(K)), "Not symmetric"
+    require(K > 0 and all(len(row) == K for row in h), "empty or nonsquare")
+    require(all(type(x) is int and x > 0 for x in
+                (d_scale, j_num, j_den, s_num, s_den, target_num, target_den)), "invalid parameters")
+    require(all(type(w) is int for row in h for w in row), "nonintegral weight")
+    require(0 < PI_LO < pi_lower_bound(), "invalid pi approximation")
+    require(all(h[i][j] >= 0 for i in range(K) for j in range(K)), "Negative entry")
+    require(all(h[i][j] == h[j][i] for i in range(K) for j in range(K)), "Not symmetric")
 
     total = sum(h[i][j] for i in range(K) for j in range(K))
     b_max = max(h[i][j] for i in range(K) for j in range(K))
@@ -77,19 +95,19 @@ def verify_certificate(name, h, d_scale, j_num, j_den, s_num, s_den, target_num,
     s = Fraction(s_num, s_den)
     target = Fraction(target_num, target_den)
 
-    assert s * A1 < 2, f"s * A1 = {float(s*A1)} >= 2"
-    assert s * rho_max / 2 < 2, f"s * rho_max / 2 = {float(s*rho_max/2)} >= 2"
-    assert 3 * s * s * J_star < PI_LO * PI_LO, "3*s^2*J* >= pi_lo^2"
-    assert s * S_B > target, f"s * S_B = {float(s*S_B)} <= {float(target)}"
+    require(s * A1 < 2, f"s * A1 = {float(s*A1)} >= 2")
+    require(s * rho_max / 2 < 2, f"s * rho_max / 2 = {float(s*rho_max/2)} >= 2")
+    require(3 * s * s * J_star < PI_LO * PI_LO, "3*s^2*J* >= pi_lo^2")
+    require(s * S_B > target, f"s * S_B = {float(s*S_B)} <= {float(target)}")
 
     H = int(s * rho_max) + 1
-    assert s * rho_max / (H + 1) < 1
+    require(s * rho_max / (H + 1) < 1, "cutoff failed")
 
-    print(f"=== {name} ===")
+    print(f"=== {name} (arithmetic at supplied J*) ===")
     print(f"  K={K}, D={d_scale}, sum={total}, S(B)={S_B} ({float(S_B):.10f})")
     print(f"  b_max={b_max}, rho_max={rho_max} ({float(rho_max):.6f})")
     print(f"  h=1 maxima (row, col, d11, d1m1) = ({max_row}, {max_col}, {max_d11}, {max_d1m1}) => A1 = {A1} ({float(A1):.10f})")
-    print(f"  J* = {J_star} ({float(J_star):.12f})")
+    print(f"  J* = {J_star}")
     print(f"  Rational scaling s = {s} ({float(s):.12f})")
     print(f"  CHECK 1 (h=1 lines):  s * A1 = {float(s * A1):.10f} < 2   [PASS]")
     print(f"  CHECK 2 (h>=2 lines): s * rho_max / 2 = {float(s * rho_max / 2):.10f} < 2   [PASS]")
@@ -141,34 +159,73 @@ def eval_box_py(h, q, x, y, d, n):
                 v += z * z
     return v
 
-if __name__ == "__main__":
-    verify_certificate(
-        "Prellberg 6x6 (arXiv:2612.12629)",
-        PRELLBERG_6x6, 10,
-        12678736196647, 3865470566400,
-        100150344, 100000000,
-        15050371, 10000000
-    )
-    verify_certificate(
-        "Intermediate Record 12x12",
-        RECORD_12x12, 100,
-        1267874197961642, 386547056640000,
-        100150321, 100000000,
-        15263882, 10000000
-    )
-    verify_certificate(
-        "16x16 unwarped quadratic wavefront (Dec 19, 2026)",
-        RECORD_16x16, 1000,
-        225399873985759140, 68719476736000000,
-        100150317, 100000000,
-        15297374, 10000000
-    )
-    print("\n=== Depth-0 exact-int spotcheck ===")
-    for name, h, q in [
-        ("Prellberg 6x6", PRELLBERG_6x6, 32768),
-        ("Record 12x12", RECORD_12x12, 16384),
-        ("Record 16x16", RECORD_16x16, 16384),
-    ]:
+ROOT = Path(__file__).resolve().parents[1]
+EXPORT = ROOT / 'search' / 'certificates.txt'
+LEAN = ROOT / '.lake' / 'build' / 'bin' / 'verify-wavefront'
+# Rust mode, independent weights, D, Q, depth, peak, denominator, scale and target numerators, nodes.
+CASES = (
+    ("prellberg", PRELLBERG_6x6, 10, 32768, 11, 12678736196647, 3865470566400, 100150344, 15050371, 60572),
+    ("check12", RECORD_12x12, 100, 16384, 8, 1267874197961642, 386547056640000, 100150321, 15263882, 145682),
+    ("verify16", RECORD_16x16, 1000, 16384, 8, 225399873985759140, 68719476736000000, 100150317, 15297374, 207236),
+)
+
+
+def check_inputs(data):
+    lines = data.splitlines()
+    require(len(lines) == len(CASES), "wrong number of cases")
+    for line, case in zip(lines, CASES):
+        mode, h, d, q, depth, num, den, scale, target, _ = case
         k = len(h)
-        vals = [eval_box_py(h, q, i*q, j*q, q, 16) for i in range(k) for j in range(i, k)]
-        print(f"  {name} depth-0 ({len(vals)} boxes): maxV={max(vals)}, checksum={sum(vals)}")
+        expected = [k,d,q,16,depth,328,100,num,den,scale,10**8,314159265,10**8,target,10**7]
+        expected.extend(w for row in h for w in row)
+        require(list(map(int, line.split())) == expected, f"{mode}: export mismatch")
+        require(den == (d*k*q)**2 and q % (1 << depth) == 0, f"{mode}: invalid grid")
+
+
+def check_result(case, output):
+    mode, h, d, q, _, num, den, _, _, nodes = case
+    records = re.findall(r"^PASS K=(\d+) tested=(\d+) leaves=(\d+) unresolved=(\d+) peak=(\d+)/(\d+)$",
+                         output, re.MULTILINE)
+    require(len(records) == 1, f"{mode}: missing or duplicate result")
+    k, tested, leaves, unresolved, peak, divisor = map(int, records[0])
+    require(k == len(h) and tested == nodes and 0 < leaves <= tested and unresolved == 0,
+            f"{mode}: incomplete or unexpected tree")
+    require(divisor == (d*k*q)**2 and peak*den == num*divisor, f"{mode}: peak mismatch")
+
+
+def command(args, cwd=ROOT):
+    print("+", *args, flush=True)
+    start = time.monotonic()
+    result = subprocess.run(args, cwd=cwd, text=True, stdout=subprocess.PIPE, check=True)
+    print(f"wall time {time.monotonic()-start:.3f}s", flush=True)
+    return result.stdout
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--audit", action="store_true", help="compare Lean export and run Rust replays")
+    audit = parser.parse_args().audit
+    data = EXPORT.read_text()
+    check_inputs(data)
+    if audit:
+        require(command([str(LEAN), "export"]) == data, "rebuild Lean and compare its export")
+    spots = []
+    for mode, h, d, q, depth, num, den, scale, target, _ in CASES:
+        k = len(h)
+        verify_certificate(f"{k}x{k}", h, d, num, den, scale, 10**8, target, 10**7)
+        vals = [eval_box_py(h, q, i*q, j*q, q, 16) for i in range(k) for j in range(i,k)]
+        spots.append(f"{k}x{k} depth-0 ({len(vals)} boxes): maxV={max(vals)}, checksum={sum(vals)}")
+    print(*spots, sep="\n", flush=True)
+    if audit:
+        rust = ["cargo", "run", "--release", "--"]
+        for lines in (command([str(LEAN), "spotcheck"]), command(rust+["spotcheck"], ROOT/"search")):
+            require(lines.splitlines() == spots, "depth-0 mismatch")
+        for case in CASES:
+            result = command(rust+[case[0]], ROOT/"search")
+            check_result(case, result)
+            print(result, end="", flush=True)
+        print("PASS all three trees matched the Lean export and the rational checks")
+
+
+if __name__ == "__main__":
+    main()

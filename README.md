@@ -1,65 +1,54 @@
-# No-Three-in-Line: Lean 4 Formalization & an Unwarped Quadratic-Wavefront Certificate (`1.5297374`)
+# No-three-in-line on a 16 × 16 quadratic wavefront
 
-> **Status: active, ongoing research & formalization project.** Work continues on finer and warped wavefronts, fuller Lean formalization (including the external Theorem 2), and related no-three-in-line problems. Results and text here may change.
+**Active research project** · Alexander Zakharov · [Working note and proof](paper/working-draft.md)
 
-> **Note on the state of the art.** This repository does **not** hold the best known lower bound. Thomas Prellberg's stronger certificate of 12 December 2026 — *A wavefront certificate for the no-three-in-line problem*, https://github.com/ThomasPrellberg/no-three-in-line-wavefront-certificate — proves $\liminf D(n)/n > 1.56400215$ using a warped square-root wavefront on a $40\times 40$ mesh with $41\times 41$ nodal clock corrections (342,858,098 boxes, independently reproduced by Will Kirschenman in `teorth/optimizationproblems#704`).
+For the maximum size $D(n)$ of a subset of the $n\times n$ grid with no three collinear, the array here gives
 
-This repository contains a Lean 4 formalization, an exact Python `fractions.Fraction` verifier, a multi-threaded Rust convex optimizer & interval-arithmetic verifier, and a working technical note. Within the **unwarped quadratic-wavefront** framework, it improves Thomas Prellberg's 7 December 2026 $6\times 6$ construction (`arXiv:2612.12629`, `> 1.5050371`) to
+$$\liminf_{n\to\infty}D(n)/n \ge \frac{1566451108197}{1024000000000} = 1.5297374103486328125 > 1.5297374.$$
 
-$$\liminf_{n\to\infty}\frac{D(n)}{n} \ge \frac{1566451108197}{1024000000000} \approx 1.529737410349,$$
+This improves the specific **6 × 6** example in [Prellberg, 7 December 2026](https://arxiv.org/abs/2612.12629v1). The [98a catalogue](https://teorth.github.io/optimizationproblems/constants/98a.html) lists larger reported quadratic-wavefront lower bounds, including 1.53002475 and 1.5347854861, with their verification status. [Prellberg's 12 December certificate](https://github.com/ThomasPrellberg/no-three-in-line-wavefront-certificate/tree/924e1ab610bad0c7973f0f15dccd039c875fef42) uses a different, warped sweep and gives a bound above 1.56400215.
 
-capturing over 99.04% of the gap toward the ≈`1.53002475` unwarped quadratic-wavefront ceiling.
+## What the computation establishes
 
-**Lean trust boundary.** The Lean 4 formalization verifies the problem statement, the classical $2n$ upper bound, and the finite algebraic/rational certificate conditions. The lower bound itself additionally assumes Prellberg's external Theorem 2 (`arXiv:2612.12629`) and the box bound $J\le J_*$ verified by the independent Rust/Python checks; these are not proven in Lean.
+| K | D | S(B) | Tested nodes | Exact upper bound J* | Exact scaled mass sS(B) |
+|---:|---:|---:|---:|---:|---:|
+| 6 | 10 | 541/360 | 60,572 | 12678736196647/3865470566400 | 752518557/500000000 |
+| 12 | 100 | 21947/14400 | 145,682 | 1267874197961642/386547056640000 | 2197999094987/1440000000000 |
+| 16 | 1000 | 15641/10240 | 207,236 | 225399873985759140/68719476736000000 | 1566451108197/1024000000000 |
 
----
+Node counts include subdivisions. For K = 16 the tree has 51,898 internal nodes, 155,338 accepted leaves and zero unresolved boxes, up to transposition. Each successful Rust replay prints these last two counts and the total tested. The decision threshold 328/100 controls subdivision. The scaling calculation needs the smaller measured peak.
 
-## Summary of Certified Bounds / Сводка сертифицированных оценок
+- **Lean kernel.** [Basic.lean](No3InLine/Basic.lean) proves the $2n$ upper bound, checker correctness and examples for $n=2,3,4$. [PrellbergCert.lean](No3InLine/PrellbergCert.lean) and [NewRecordCert.lean](No3InLine/NewRecordCert.lean) prove finite integer predicates for the given data. They check matrix properties, row and diagonal sums, rational comparisons using supplied inputs and the scaled mass equality for K = 16. Historical identifiers containing “record” refer to fixed arrays and target comparisons.
+- **Executables.** [WavefrontVerifier.lean](No3InLine/WavefrontVerifier.lean) includes a partial recursive program. Its soundness is outside the kernel proofs. [Rust](search/src/main.rs) runs the full multithreaded integer subdivision. [Python](search/verify_exact.py) checks rational inequalities, a lower bound for π, independent data and depth-zero values. With the audit option Python also compares the fresh Lean export, runs Rust and checks its results. The optional optimizer uses sequential floating-point AdaGrad on samples. Its estimated scores do not enter the proof.
+- **Mathematics.** The [working note](paper/working-draft.md) gives the analytic reduction, the box argument and the application of [Prellberg's external Theorem 2](https://arxiv.org/pdf/2612.12629v1#page=2). The asymptotic conclusion uses these arguments in addition to the verified finite arithmetic.
 
-| Matrix | $K$ | $D$ | $S(B)$ | Boxes | Certified $J_*$ | Lower Bound |
-|---|---:|---:|---:|---:|---:|---:|
-| Prellberg (`arXiv:2612.12629`) | 6 | 10 | $541/360 \approx 1.502778$ | 60,572 | $3.2799981215$ | `> 1.5050371` |
-| Intermediate ($12\times 12$) | 12 | 100 | $21947/14400 \approx 1.524097$ | 145,682 | $3.2799996176$ | `> 1.5263882` |
-| **This work ($16\times 16$)** | **16** | **1000** | **$391025/256000 \approx 1.527441$** | **207,236** | **$3.2799998587$** | **`> 1.5297374`** |
+## Reproduce from the repository root
 
----
+Use Lean 4.37.1 as pinned, Python 3.9 or later and a current stable Rust toolchain. The following sequence runs the finite checks, regression tests and full comparison. Rust uses eight workers for the published trees. Timings depend on the machine.
 
-Repository: https://github.com/alexzah-droid/no-three-in-line-lean4  
-Author: Alexander Zakharov (Independent Researcher, alexzah@gmail.com, https://alexzah.ru)
-
-## Repository Structure / Структура проекта
-
-- `No3InLine/Basic.lean` — formal definitions (`Collinear`, `InGrid`, `ValidConfig`), proof of the classical upper bound `noThreeInLine_card_le_two_mul` ($|\text{pts}| \le 2n$), verified decidable checker `checkNoThreeInLine_sound`, and verified $2n$-point examples for $n = 2, 3, 4$.
-- `No3InLine/WavefrontVerifier.lean` — exact integer predicate `ValidPrellbergCertificate` plus arbitrary-precision Lean 4 implementations of `rayExact`, `evalBox`, and `verifyBoxes`.
-- `No3InLine/PrellbergCert.lean` — kernel-verified matrix, line-mass, and rational wavefront-scaling certificate for Prellberg's $6\times 6$ array (`1.5050371`), conditional on the Rust-certified exact box bound $J(p)\le J_*$ and $\pi_{\mathrm{lo}}<\pi$ (with Theorem 2 of `arXiv:2612.12629` invoked externally).
-- `No3InLine/NewRecordCert.lean` — kernel-verified matrix, line-mass, and rational wavefront-scaling certificates for our $12\times 12$ (`1.5263882`) and $16\times 16$ (`1.5297374`) arrays (under the same trust boundary), plus formal comparisons (identifier names are historical) `new_record_16x16_beats_prellberg` and `new_record_16x16_beats_12x12`.
-- `CheckAxioms.lean` — prints axioms for every main theorem (only standard Lean axioms `[propext, Classical.choice, Quot.sound]`, zero `sorry`, no `native_decide`).
-- `search/src/main.rs` — multi-threaded Rust optimizer and exact `i128` box-subdivision verifier.
-- `search/verify_exact.py` — independent exact-rational (`fractions.Fraction`) verifier and depth-0 spotchecker.
-- `paper/working-draft.md` — working technical note (the formal manuscript is distributed separately).
-
----
-
-## Reproducibility / Воспроизведение результатов
-
-### 1. Lean 4 build & axiom verification (0 `sorry`, standard axioms only)
-```bash
-export PATH="$HOME/.elan/bin:$PATH"
+~~~sh
 lake build
 lake env lean CheckAxioms.lean
-```
+lake env lean --run CheckVerifier.lean
+cargo test --manifest-path search/Cargo.toml
+python3 -O search/test_verify_exact.py
+python3 search/verify_exact.py --audit
+~~~
 
-### 2. Bit-for-bit triple cross-check of `evalBox` (Lean 4 vs Python vs Rust)
-```bash
+For individual checks, the same programs can be run separately.
+
+~~~sh
 .lake/build/bin/verify-wavefront spotcheck
 python3 search/verify_exact.py
 cargo run --manifest-path search/Cargo.toml --release -- spotcheck
-```
-
-### 3. Full exact `i128` box-subdivision certification in Rust
-```bash
 cd search
-cargo run --release -- prellberg   # reproduces Prellberg's 60,572 boxes bit-for-bit
-cargo run --release -- check12     # certifies our 12x12 intermediate array (145,682 boxes)
-cargo run --release -- verify16    # certifies our 16x16 array (207,236 boxes, ~35-40s on 8 cores)
-```
+cargo run --release -- prellberg
+cargo run --release -- check12
+cargo run --release -- verify16
+~~~
+
+The mandatory check12 run uses 328/100 and initial resolution 16. Five subsequent sensitivity runs have separate labels. An incomplete required tree, mismatched peak or invalid input causes a nonzero exit. The reference [C++17 listing](search/six.cpp) reproduces Appendix A for K = 6 with formatting changes.
+
+## Keeping the data in sync
+
+Lean's export mode serializes one case per line into the format of [certificates.txt](search/certificates.txt). The 15 header fields are K, D, Q, initial resolution, maximum depth, then numerator and denominator pairs for the subdivision threshold, J*, s, the lower approximation to π and the target. Row-major weights follow. Rust embeds this file at build time for both spot checks and full runs. Python holds an independent copy. After editing a certificate, rebuild Lean and compare the export before updating any reference data. The audit rejects stale exports. For an independent full executable replay in Lean, the available modes are prellberg, record12 and record16.
