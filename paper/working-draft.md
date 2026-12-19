@@ -1,0 +1,36 @@
+# Working note: a 16×16 wavefront certificate for no-three-in-line
+
+*Alexander Zakharov — Independent Researcher — alexzah@gmail.com — https://alexzah.ru*
+*Status: working draft, December 2026. Not the formal manuscript.*
+
+## What is being bounded
+
+D(n) is the largest set of points of the n×n integer grid with no three on a common line. The classical construction of Hall, Jackson, Sudbery and Wild (1975) gives D(n) ≥ (3/2 − o(1))n. Prellberg (arXiv:2612.12629) recast the construction as a finite "quadratic wavefront" check driven by a symmetric nonnegative integer K×K weight array and, with a 6×6 array, pushed the constant to 1.5050371.
+
+## Idea in one paragraph
+
+The density built from the weight array is piecewise constant on a K×K partition of the unit square, and the quantity that must stay under the wavefront threshold depends convexly on the entries. So larger arrays can be tuned by convex optimization and then checked exactly: the domain is split into boxes recursively, and on every box an interval bound in pure integer arithmetic must clear the threshold.
+
+## Headline certificate
+
+- Array size K = 16, denominator D = 1000, symmetric, entry sum 391025, max entry 3911.
+- S(B) = 15641/10240; 207,236 boxes certified.
+- J ≤ 11269993699287957 / 3435973836800000 < 3.28.
+- Resulting bound: liminf D(n)/n ≥ 1566451108197 / 1024000000000 ≈ 1.529737410 > 1.5297374.
+
+For comparison: 6×6 (Prellberg) gives 1.5050371, our 12×12 gives 1.5263882, a tested 20×20 gives ≈1.5278 (weaker than 16×16). The 16×16 value is about 99% of the ≈1.53002 ceiling for continuous quadratic wavefront densities.
+
+## How it is checked
+
+1. Lean 4: `ValidPrellbergCertificate` is an exact integer predicate; the 6×6, 12×12 and 16×16 arrays are proven to satisfy it with zero `sorry`, no `native_decide`, standard axioms only.
+2. The box evaluator exists three times (Lean Int, Python int, Rust i128) and agrees bit for bit on all depth-0 boxes.
+3. Rust runs the full box tree; Python fractions.Fraction re-checks the final rational inequalities.
+
+## Reproduce
+
+```bash
+lake build && lake env lean CheckAxioms.lean
+.lake/build/bin/verify-wavefront spotcheck
+python3 search/verify_exact.py
+cd search && cargo run --release -- verify16
+```

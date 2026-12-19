@@ -1,0 +1,16 @@
+.lake/
+build/
+search/target/
+target/
+__pycache__/
+*.pyc
+*.olean
+*.ilean
+*.c
+*.o
+.DS_Store
+*.aux
+*.log
+*.out
+*.pdf
+paper/preprint.tex

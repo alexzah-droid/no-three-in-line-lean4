@@ -1,0 +1,10 @@
+name = "no3inline"
+version = "0.1.0"
+defaultTargets = ["No3InLine", "verify-wavefront"]
+
+[[lean_lib]]
+name = "No3InLine"
+
+[[lean_exe]]
+name = "verify-wavefront"
+root = "Main"
