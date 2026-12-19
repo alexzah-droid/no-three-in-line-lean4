@@ -1,16 +1,16 @@
-# No-Three-in-Line: Lean 4 Formalization & an Unwarped Quadratic-Wavefront Certificate (\`1.5297374\`)
+# No-Three-in-Line: Lean 4 Formalization & an Unwarped Quadratic-Wavefront Certificate (`1.5297374`)
 
 > **Status: active, ongoing research & formalization project.** Work continues on finer and warped wavefronts, fuller Lean formalization (including the external Theorem 2), and related no-three-in-line problems. Results and text here may change.
 
-> **Note on the state of the art.** This repository does **not** hold the best known lower bound. Thomas Prellberg's stronger certificate of 12 December 2026 — *A wavefront certificate for the no-three-in-line problem*, https://github.com/ThomasPrellberg/no-three-in-line-wavefront-certificate — proves $\liminf D(n)/n > 1.56400215$ using a warped square-root wavefront on a $40\times 40$ mesh with $41\times 41$ nodal clock corrections (342,858,098 boxes, independently reproduced by Will Kirschenman in \`teorth/optimizationproblems#704\`).
+> **Note on the state of the art.** This repository does **not** hold the best known lower bound. Thomas Prellberg's stronger certificate of 12 December 2026 — *A wavefront certificate for the no-three-in-line problem*, https://github.com/ThomasPrellberg/no-three-in-line-wavefront-certificate — proves $\liminf D(n)/n > 1.56400215$ using a warped square-root wavefront on a $40\times 40$ mesh with $41\times 41$ nodal clock corrections (342,858,098 boxes, independently reproduced by Will Kirschenman in `teorth/optimizationproblems#704`).
 
-This repository contains a Lean 4 formalization, an exact Python \`fractions.Fraction\` verifier, a multi-threaded Rust convex optimizer & interval-arithmetic verifier, and a working technical note. Within the **unwarped quadratic-wavefront** framework, it improves Thomas Prellberg's 7 December 2026 $6\times 6$ construction (\`arXiv:2612.12629\`, \`> 1.5050371\`) to
+This repository contains a Lean 4 formalization, an exact Python `fractions.Fraction` verifier, a multi-threaded Rust convex optimizer & interval-arithmetic verifier, and a working technical note. Within the **unwarped quadratic-wavefront** framework, it improves Thomas Prellberg's 7 December 2026 $6\times 6$ construction (`arXiv:2612.12629`, `> 1.5050371`) to
 
 $$\liminf_{n\to\infty}\frac{D(n)}{n} \ge \frac{1566451108197}{1024000000000} \approx 1.529737410349,$$
 
-capturing over 99.04% of the gap toward the ≈\`1.53002475\` unwarped quadratic-wavefront ceiling.
+capturing over 99.04% of the gap toward the ≈`1.53002475` unwarped quadratic-wavefront ceiling.
 
-**Lean trust boundary.** The Lean 4 formalization verifies the problem statement, the classical $2n$ upper bound, and the finite algebraic/rational certificate conditions. The lower bound itself additionally assumes Prellberg's external Theorem 2 (\`arXiv:2612.12629\`) and the box bound $J\le J_*$ verified by the independent Rust/Python checks; these are not proven in Lean.
+**Lean trust boundary.** The Lean 4 formalization verifies the problem statement, the classical $2n$ upper bound, and the finite algebraic/rational certificate conditions. The lower bound itself additionally assumes Prellberg's external Theorem 2 (`arXiv:2612.12629`) and the box bound $J\le J_*$ verified by the independent Rust/Python checks; these are not proven in Lean.
 
 ---
 
