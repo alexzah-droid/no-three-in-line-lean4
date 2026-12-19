@@ -157,7 +157,7 @@ if __name__ == "__main__":
         15263882, 10000000
     )
     verify_certificate(
-        "New World Record 16x16 (Dec 19, 2026)",
+        "16x16 unwarped quadratic wavefront (Dec 19, 2026)",
         RECORD_16x16, 1000,
         225399873985759140, 68719476736000000,
         100150317, 100000000,
