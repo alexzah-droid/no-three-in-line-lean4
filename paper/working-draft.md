@@ -6,7 +6,7 @@ Let $D(n)$ be the largest size of a subset of $\{0,\ldots,n-1\}^2$ with no three
 
 $$\liminf_{n\to\infty}D(n)/n \ge \frac{1566451108197}{1024000000000} > 1.5297374.$$
 
-This improves the 6 × 6 example in that paper. The [98a catalogue](https://teorth.github.io/optimizationproblems/constants/98a.html) lists 1.53002475 and 1.5347854861 as other reported lower bounds for the same order. Neither value supplies an upper bound on this method. [Prellberg's later 40 × 40 construction](https://github.com/ThomasPrellberg/no-three-in-line-wavefront-certificate/tree/924e1ab610bad0c7973f0f15dccd039c875fef42) uses a warped order and gives a stronger bound above 1.56400215.
+This improves the 6 × 6 example in that paper. The [98a catalogue](https://teorth.github.io/optimizationproblems/constants/98a.html) lists 1.53002475 and 1.5347854861 as other reported lower bounds for the same order. Neither value supplies an upper bound on this method. [Prellberg's later 40 × 40 construction](https://github.com/ThomasPrellberg/no-three-in-line-wavefront-certificate/tree/924e1ab610bad0c7973f0f15dccd039c875fef42) uses a warped order and gives a stronger bound above 1.56400215. This note does not improve that bound. Its only claim is a sharper bound within the unwarped quadratic order, replacing the 6 × 6 example of version 1 of Prellberg's paper. The two catalogue values and the later warped 40 × 40 construction were not recomputed here.
 
 ## Construction and comparison
 
@@ -88,14 +88,31 @@ Choose $\varepsilon=10^{-9}$. The strict margins absorb the uniform errors for a
 
 ## Verification boundary and reproduction
 
-The Lean kernel proves the finite matrix and rational predicates with supplied values of J* and the rational approximation to π. It also checks the scaled mass equality. The executable tree, its integral interpretation, the comparison with π, the analytic reduction and Theorem 2 are external to these proofs. Python independently checks the finite inputs and rational margins. The full tree runs in Rust. See the [README](../README.md) for the automated comparison and regression tests.
+**Audit status.** A single reviewer audited [commit 8ef8e41](https://github.com/alexzah-droid/no-three-in-line-lean4/tree/8ef8e41754cb57464f7aa07495011b0e94942e43) of `main` (19 December 2026) and gave GO with 0 critical, 0 major and 0 minor findings. All eight findings on the first version are closed. The verdict covers the computational justification for this one array. It is not an independent mathematical review of the analytic reduction in this note. The probabilistic proof of Prellberg's Theorem 2 was not re-verified, and the two catalogue values and the later warped 40 × 40 construction were not recomputed. The audit did recompute Prellberg's original 6 × 6 certificate. The audit report is [REPORT.md](../REPORT.md). Up to main at 648801b, later commits change only that report.
+
+**Inside Lean.** The kernel proves the finite matrix and rational predicates with supplied values of J* and the rational approximation to π (sum 391025, largest entry 3911, strict rational inequalities, and the scaled mass equality). The exact margin, the relative margin above 1.86·10⁻⁸ and the choice ε = 10⁻⁹ are established outside the kernel. The Lean program `verifyBoxes` is a `partial def`; its correctness for the integral is not proved by the kernel. The audit did not run a full tree traversal in Lean.
+
+**Outside Lean.** The executable tree and its interpretation as an integral bound, the comparison with π, the analytic reduction to a fixed array and Theorem 2 are external to the kernel proofs. Python checks the finite inputs and rational margins independently. The full trees were run in Rust (twice for 16 × 16) and recounted by a separate sequential C++17 program that does not call the project's evaluators. The two agree on the exact peak and on the node, leaf and diagonal-leaf counts at every depth:
+
+| K | Nodes | Accepted leaves | Unresolved | Peak / D²M² |
+|---:|---:|---:|---:|---:|
+| 6 | 60572 | 45381 | 0 | 12678736196647/3865470566400 |
+| 12 | 145682 | 109189 | 0 | 1267874197961642/386547056640000 |
+| 16 | 207236 | 155338 | 0 | 225399873985759140/68719476736000000 |
+
+Five extra 12 × 12 runs with other thresholds and starting resolutions also closed with zero unresolved boxes. They test sensitivity to parameters and are not part of the proof. The C++ area check gives 38654705664/38654705664 for K = 6 and 12 and 68719476736/68719476736 for K = 16. The 6 × 6 and 12 × 12 trees are controls. The claimed bound uses only the 16 × 16 array.
+
+The [README](../README.md) describes the automated comparison and regression tests. To replay from a clean clone, check out commit `8ef8e41754cb57464f7aa07495011b0e94942e43` and run:
 
 ~~~sh
 lake build && lake env lean CheckAxioms.lean
 .lake/build/bin/verify-wavefront selftest
 .lake/build/bin/verify-wavefront spotcheck
 python3 -O search/verify_exact.py
+python3 search/verify_exact.py --audit
 cargo run --manifest-path search/Cargo.toml --release -- selftest
 cargo run --manifest-path search/Cargo.toml --release -- spotcheck
 cargo run --manifest-path search/Cargo.toml --release -- verify16
 ~~~
+
+Not claimed here: the separate conditional mod-17 calculations in another project are not part of this note and are not used by it.
